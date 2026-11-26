@@ -1,0 +1,154 @@
+-- ============================================================
+-- MK Engineering Product and Service Management System
+-- FRESH INSTALL: creates the database, all 8 tables and sample data.
+-- Run in phpMyAdmin: Import tab (or paste into the SQL tab).
+--
+-- Already have the old database from Day 1? Use migrate_to_v2.sql instead.
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS mk_engineering_db
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE mk_engineering_db;
+
+DROP TABLE IF EXISTS InquiryItems;
+DROP TABLE IF EXISTS Inquiries;
+DROP TABLE IF EXISTS OrderServices;
+DROP TABLE IF EXISTS OrderProducts;
+DROP TABLE IF EXISTS Orders;
+DROP TABLE IF EXISTS Services;
+DROP TABLE IF EXISTS Products;
+DROP TABLE IF EXISTS Clients;
+DROP TABLE IF EXISTS Users;
+
+-- 1. Users: admin and staff accounts (the only people who log in)
+CREATE TABLE Users (
+    user_id  INT AUTO_INCREMENT PRIMARY KEY,
+    name     VARCHAR(100) NOT NULL,
+    username VARCHAR(50)  NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,              -- always a password_hash() value, never plain text
+    role     ENUM('admin', 'staff') NOT NULL,
+    email    VARCHAR(100)
+);
+
+-- 2. Clients: customer records. Customers never log in; staff or the inquiry form create these.
+CREATE TABLE Clients (
+    client_id INT AUTO_INCREMENT PRIMARY KEY,
+    name      VARCHAR(100) NOT NULL,
+    email     VARCHAR(100) UNIQUE,
+    phone     VARCHAR(20),
+    address   VARCHAR(150)
+);
+
+-- 3. Products
+CREATE TABLE Products (
+    product_id        INT AUTO_INCREMENT PRIMARY KEY,
+    name              VARCHAR(100)  NOT NULL,
+    category          VARCHAR(50),
+    unit_price        DECIMAL(10,2) NOT NULL,
+    quantity_in_stock INT           NOT NULL DEFAULT 0,
+    reorder_level     INT           NOT NULL DEFAULT 5
+);
+
+-- 4. Services
+CREATE TABLE Services (
+    service_id  INT AUTO_INCREMENT PRIMARY KEY,
+    name        VARCHAR(100)  NOT NULL,
+    description VARCHAR(255),
+    rate        DECIMAL(10,2) NOT NULL
+);
+
+-- 5. Orders (header)
+CREATE TABLE Orders (
+    order_id     INT AUTO_INCREMENT PRIMARY KEY,
+    client_id    INT           NOT NULL,
+    order_date   DATE          NOT NULL,
+    total_amount DECIMAL(10,2) DEFAULT 0,
+    FOREIGN KEY (client_id) REFERENCES Clients(client_id)
+);
+
+-- 6. OrderProducts (junction: orders <-> products)
+CREATE TABLE OrderProducts (
+    order_product_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id         INT           NOT NULL,
+    product_id       INT           NOT NULL,
+    quantity         INT           NOT NULL,
+    unit_price       DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id)   REFERENCES Orders(order_id),
+    FOREIGN KEY (product_id) REFERENCES Products(product_id)
+);
+
+-- 7. OrderServices (junction: orders <-> services)
+CREATE TABLE OrderServices (
+    order_service_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id         INT           NOT NULL,
+    service_id       INT           NOT NULL,
+    quantity         INT           NOT NULL DEFAULT 1,
+    rate             DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id)   REFERENCES Orders(order_id),
+    FOREIGN KEY (service_id) REFERENCES Services(service_id)
+);
+
+-- 8. Inquiries: one row per inquiry from the public form (no login). The items live in InquiryItems.
+CREATE TABLE Inquiries (
+    inquiry_id     INT AUTO_INCREMENT PRIMARY KEY,
+    client_id      INT  NOT NULL,
+    message        VARCHAR(500) NULL,
+    date_requested DATE NOT NULL,
+    status         ENUM('pending', 'contacted', 'closed') NOT NULL DEFAULT 'pending',
+    CONSTRAINT fk_inquiries_client FOREIGN KEY (client_id) REFERENCES Clients(client_id)
+);
+
+-- 9. InquiryItems: the products and services a customer asked about (one row per item, with a quantity).
+--    Exactly one of product_id / service_id is set on each row.
+CREATE TABLE InquiryItems (
+    inquiry_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    inquiry_id      INT NOT NULL,
+    product_id      INT NULL,
+    service_id      INT NULL,
+    quantity        INT NOT NULL DEFAULT 1,
+    CONSTRAINT fk_inqitems_inquiry FOREIGN KEY (inquiry_id) REFERENCES Inquiries(inquiry_id) ON DELETE CASCADE,
+    CONSTRAINT fk_inqitems_product FOREIGN KEY (product_id) REFERENCES Products(product_id),
+    CONSTRAINT fk_inqitems_service FOREIGN KEY (service_id) REFERENCES Services(service_id),
+    CONSTRAINT chk_inqitems_one CHECK ((product_id IS NOT NULL AND service_id IS NULL)
+                                    OR (product_id IS NULL AND service_id IS NOT NULL)),
+    CONSTRAINT chk_inqitems_qty CHECK (quantity >= 1)
+);
+
+-- ============================================================
+-- SAMPLE DATA
+-- Demo logins (change these before any real use):
+--   admin  ->  bmk_admin     /  Admin@123
+--   staff  ->  cphiri_staff  /  Staff@123
+-- ============================================================
+INSERT INTO Users (name, username, password, role, email) VALUES
+('Billy Munyenyembe', 'bmk_admin',    '$2y$10$WmT6.OptAUwS1wg/0uwFI.ZUh8h8Un1ALYdOINZ7bqrkLxLT2W9.q', 'admin', 'admin@mkengineering.com'),
+('Chanda Phiri',      'cphiri_staff', '$2y$10$vEr2H87vDh9fxkPZEuuIuOkOUF4Y1C64OTmX95odMgFedAac/1./m', 'staff', 'chanda@mkengineering.com');
+
+INSERT INTO Clients (name, email, phone, address) VALUES
+('Mwansa Kunda',    'mwansa@example.com', '0977123456', 'Kitwe, Copperbelt'),
+('Zesco Depot Ltd', 'depot@zesco.co.zm',  '0955987654', 'Lusaka'),
+('Chipo Banda',     'chipo@example.com',  '0966111222', 'Ndola');
+
+INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_level) VALUES
+('Circuit Breaker 20A',      'Switchgear',  85.00, 40, 10),
+('LED Panel Light',          'Lighting',   210.00, 34,  8),
+('2.5mm Cable (roll)',       'Cabling',    480.00, 15,  5),
+('Distribution Board 8-way', 'Switchgear', 620.00, 12,  4),
+('Socket Outlet 13A',        'Accessories', 35.00, 60, 15);
+
+INSERT INTO Services (name, description, rate) VALUES
+('Panel Wiring Installation', 'Full wiring installation for a distribution panel', 500.00),
+('Fault Diagnosis',           'On-site electrical fault finding and diagnosis',     250.00),
+('Cable Termination',         'Termination and testing of power cables',            180.00);
+
+-- One sample order: Mwansa Kunda buys 2 circuit breakers and 1 wiring installation (stock already reflects this)
+INSERT INTO Orders (client_id, order_date, total_amount) VALUES (1, CURDATE(), 670.00);
+INSERT INTO OrderProducts (order_id, product_id, quantity, unit_price) VALUES (1, 1, 2, 85.00);
+INSERT INTO OrderServices (order_id, service_id, quantity, rate)       VALUES (1, 1, 1, 500.00);
+
+-- One sample inquiry with two items: 2 distribution boards (product 4) and 1 wiring installation (service 1)
+INSERT INTO Inquiries (client_id, message, date_requested, status)
+VALUES (3, 'Please quote for two boards and the installation.', CURDATE(), 'pending');
+INSERT INTO InquiryItems (inquiry_id, product_id, service_id, quantity) VALUES
+(1, 4, NULL, 2),
+(1, NULL, 1, 1);
