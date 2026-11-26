@@ -1,0 +1,13 @@
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Local-only overrides (never commit real credentials)
+config/db.local.php
+.env
