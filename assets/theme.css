@@ -1,0 +1,104 @@
+/* MK Engineering theme — navy primary, orange secondary (same palette as the approved preview) */
+:root {
+    --mk-navy: #1F4E79;
+    --mk-navy-dark: #163a5c;
+    --mk-orange: #E5793A;
+    --mk-orange-dark: #c25f24;
+    --mk-orange-bg: #fdeee2;
+    --mk-bg: #f4f6f9;
+    --mk-border: #e3e7ed;
+    --mk-muted: #6b7280;
+
+    --bs-body-bg: var(--mk-bg);
+    --bs-link-color: var(--mk-navy);
+    --bs-link-hover-color: var(--mk-orange-dark);
+}
+
+body { background: var(--mk-bg); color: #1b1f24; display: flex; flex-direction: column; min-height: 100vh; }
+main { flex: 1 0 auto; }
+h1, h2, h3, h4, h5 { color: var(--mk-navy); }
+
+/* Navigation */
+.navbar-mk { background: var(--mk-navy); border-bottom: 3px solid var(--mk-orange); }
+.navbar-mk .nav-link { color: rgba(255, 255, 255, .8); }
+.navbar-mk .nav-link:hover, .navbar-mk .nav-link.active { color: #fff; }
+.navbar-mk .nav-link.active { box-shadow: inset 0 -2px 0 var(--mk-orange); }
+.brand-mark {
+    background: var(--mk-orange); color: #fff; font-weight: 700;
+    padding: .1rem .45rem; border-radius: .3rem; margin-right: .4rem;
+}
+
+/* Buttons: orange for the main action, navy for secondary */
+.btn { font-weight: 600; }
+.btn-primary {
+    --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
+    --bs-btn-bg: var(--mk-orange); --bs-btn-border-color: var(--mk-orange);
+    --bs-btn-hover-bg: var(--mk-orange-dark); --bs-btn-hover-border-color: var(--mk-orange-dark);
+    --bs-btn-active-bg: var(--mk-orange-dark); --bs-btn-active-border-color: var(--mk-orange-dark);
+    --bs-btn-disabled-bg: var(--mk-orange); --bs-btn-disabled-border-color: var(--mk-orange);
+    --bs-btn-focus-shadow-rgb: 229, 121, 58;
+}
+.btn-outline-primary {
+    --bs-btn-color: var(--mk-navy); --bs-btn-border-color: var(--mk-navy);
+    --bs-btn-hover-bg: var(--mk-navy); --bs-btn-hover-border-color: var(--mk-navy); --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: var(--mk-navy-dark); --bs-btn-active-border-color: var(--mk-navy-dark); --bs-btn-active-color: #fff;
+    --bs-btn-focus-shadow-rgb: 31, 78, 121;
+}
+.btn-navy {
+    --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
+    --bs-btn-bg: var(--mk-navy); --bs-btn-border-color: var(--mk-navy);
+    --bs-btn-hover-bg: var(--mk-navy-dark); --bs-btn-hover-border-color: var(--mk-navy-dark);
+    --bs-btn-active-bg: var(--mk-navy-dark); --bs-btn-active-border-color: var(--mk-navy-dark);
+}
+
+/* Cards, tables, forms */
+.card { border: 1px solid var(--mk-border); border-radius: .6rem; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.table thead th {
+    background: var(--mk-navy); color: #fff; font-size: .78rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em; border-color: var(--mk-navy);
+}
+.table > :not(caption) > * > * { vertical-align: middle; }
+.form-label { font-size: .85rem; font-weight: 600; color: var(--mk-navy); }
+.form-control:focus, .form-select:focus {
+    border-color: var(--mk-orange); box-shadow: 0 0 0 .2rem rgba(229, 121, 58, .2);
+}
+.badge-low { background: var(--mk-orange-bg); color: #8a4310; }
+.page-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.page-title h3 { margin: 0; }
+
+/* Dashboard stat cards and link tiles */
+.stat-card .label { font-size: .8rem; color: var(--mk-muted); text-transform: uppercase; letter-spacing: .04em; }
+.stat-card .value { font-size: 1.9rem; font-weight: 700; color: var(--mk-navy); line-height: 1.2; }
+.stat-card.warn { border-left: 4px solid var(--mk-orange); }
+.stat-card.warn .value { color: var(--mk-orange-dark); }
+.tile { height: 100%; transition: transform .12s ease, box-shadow .12s ease; }
+.tile:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16, 24, 40, .08); }
+
+/* Homepage */
+.hero { background: linear-gradient(135deg, var(--mk-navy-dark), var(--mk-navy)); color: #fff; padding: 4.5rem 0 5rem; }
+.hero h1 { color: #fff; font-weight: 700; font-size: clamp(2rem, 4.5vw, 3rem); }
+.hero .accent { color: var(--mk-orange); }
+.hero p.lead { color: rgba(255, 255, 255, .85); max-width: 40rem; }
+.action-card { height: 100%; border-top: 4px solid var(--mk-orange); }
+.action-card.navy { border-top-color: var(--mk-navy); }
+.hero-actions { margin-top: -3rem; position: relative; }
+.step-num {
+    width: 2rem; height: 2rem; border-radius: 50%; background: var(--mk-orange-bg); color: var(--mk-orange-dark);
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
+}
+
+/* Public catalogue */
+.item-card { height: 100%; }
+.item-price { font-weight: 700; color: var(--mk-navy); }
+
+/* Report charts */
+.chart-box { position: relative; height: 260px; }
+
+.site-footer { background: var(--mk-navy-dark); color: rgba(255, 255, 255, .7); padding: 1rem 0; font-size: .85rem; margin-top: 3rem; }
+
+/* Invoice printing */
+@media print {
+    .navbar-mk, .no-print, .site-footer { display: none !important; }
+    body { background: #fff; }
+    .card { border: 0; box-shadow: none; }
+}
