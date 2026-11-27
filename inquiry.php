@@ -1,0 +1,259 @@
+<?php
+require __DIR__ . '/includes/init.php';
+
+$pageTitle = 'Make an Inquiry';
+$activeNav = 'inquiry';
+
+$errors = [];
+$name = $phone = $email = $message = '';
+const MAX_ROWS = 10;      // most products (and most services) in one inquiry
+const MAX_QTY  = 1000;
+
+// Rows shown in the form: [id, qty]. A link such as inquiry.php?item=p-3 pre-selects that product (or s-2 a service).
+$productRows = [];
+$serviceRows = [];
+if (preg_match('/^([ps])-(\d+)$/', $_GET['item'] ?? '', $m)) {
+    if ($m[1] === 'p') { $productRows[] = [$m[2], 1]; } else { $serviceRows[] = [$m[2], 1]; }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+
+    $name    = trim($_POST['name'] ?? '');
+    $phone   = trim($_POST['phone'] ?? '');
+    $email   = trim($_POST['email'] ?? '');
+    $message = trim($_POST['message'] ?? '');
+
+    // Read the repeated fields: product_id[] / product_qty[] and service_id[] / service_qty[]
+    $readRows = function (string $idKey, string $qtyKey): array {
+        $ids  = is_array($_POST[$idKey] ?? null)  ? $_POST[$idKey]  : [];
+        $qtys = is_array($_POST[$qtyKey] ?? null) ? $_POST[$qtyKey] : [];
+        $rows = [];
+        foreach ($ids as $i => $id) {
+            if (!is_scalar($id) || $id === '') {
+                continue;                                   // an empty row is simply ignored
+            }
+            $qty = $qtys[$i] ?? 1;
+            $rows[] = [(string) $id, is_scalar($qty) ? (string) $qty : '1'];
+        }
+        return array_slice($rows, 0, MAX_ROWS * 2);
+    };
+    $productRows = $readRows('product_id', 'product_qty');
+    $serviceRows = $readRows('service_id', 'service_qty');
+
+    if ($name === '' || mb_strlen($name) > 100) {
+        $errors[] = 'Please enter your name (up to 100 characters).';
+    }
+    if ($phone === '' && $email === '') {
+        $errors[] = 'Please give a phone number or an email address so we can reach you.';
+    }
+    if ($phone !== '' && !preg_match('/^[0-9+\-\s()]{7,20}$/', $phone)) {
+        $errors[] = 'The phone number looks invalid.';
+    }
+    if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 100)) {
+        $errors[] = 'The email address looks invalid.';
+    }
+    if (mb_strlen($message) > 500) {
+        $errors[] = 'Your message must be 500 characters or fewer.';
+    }
+
+    // Validate every item: it must exist and have a sensible quantity. The same item twice is merged into one line.
+    $validate = function (array $rows, string $table, string $idCol, string $label) use ($pdo, &$errors): array {
+        $clean = [];
+        $check = $pdo->prepare("SELECT 1 FROM $table WHERE $idCol = ?");   // $table/$idCol are fixed strings, not user input
+        foreach ($rows as [$id, $qty]) {
+            if (!ctype_digit($id)) {
+                $errors[] = "One of the selected {$label}s is not valid.";
+                continue;
+            }
+            if (!ctype_digit($qty) || (int) $qty < 1 || (int) $qty > MAX_QTY) {
+                $errors[] = 'Quantities must be whole numbers from 1 to ' . MAX_QTY . '.';
+                continue;
+            }
+            $check->execute([$id]);
+            if (!$check->fetchColumn()) {
+                $errors[] = "One of the selected {$label}s no longer exists.";
+                continue;
+            }
+            $clean[(int) $id] = ($clean[(int) $id] ?? 0) + (int) $qty;
+        }
+        return $clean;
+    };
+    $cleanProducts = $validate($productRows, 'Products', 'product_id', 'product');
+    $cleanServices = $validate($serviceRows, 'Services', 'service_id', 'service');
+
+    if (count($cleanProducts) > MAX_ROWS || count($cleanServices) > MAX_ROWS) {
+        $errors[] = 'Please list at most ' . MAX_ROWS . ' products and ' . MAX_ROWS . ' services per inquiry.';
+    }
+    if (!$cleanProducts && !$cleanServices && !$errors) {
+        $errors[] = 'Please choose at least one product or service.';
+    }
+    $errors = array_values(array_unique($errors));
+
+    if (!$errors) {
+        try {
+            $pdo->beginTransaction();
+
+            // Customers have no accounts. Reuse an existing record if we already know this person.
+            $clientId = null;
+            if ($email !== '') {
+                $find = $pdo->prepare("SELECT client_id FROM Clients WHERE email = ?");
+                $find->execute([$email]);
+                $clientId = $find->fetchColumn() ?: null;
+            }
+            if (!$clientId && $phone !== '') {
+                $find = $pdo->prepare("SELECT client_id FROM Clients WHERE phone = ?");
+                $find->execute([$phone]);
+                $clientId = $find->fetchColumn() ?: null;
+            }
+
+            if ($clientId) {
+                // Fill in a missing phone number, but never overwrite what is already stored.
+                $fill = $pdo->prepare("UPDATE Clients SET phone = ? WHERE client_id = ? AND (phone IS NULL OR phone = '')");
+                $fill->execute([$phone !== '' ? $phone : null, $clientId]);
+            } else {
+                $insert = $pdo->prepare("INSERT INTO Clients (name, email, phone) VALUES (?, ?, ?)");
+                $insert->execute([$name, $email !== '' ? $email : null, $phone !== '' ? $phone : null]);
+                $clientId = $pdo->lastInsertId();
+            }
+
+            // One inquiry (header) ...
+            $inq = $pdo->prepare("INSERT INTO Inquiries (client_id, message, date_requested) VALUES (?, ?, CURDATE())");
+            $inq->execute([$clientId, $message !== '' ? $message : null]);
+            $inquiryId = (int) $pdo->lastInsertId();
+
+            // ... and one InquiryItems row for each product and each service.
+            $item = $pdo->prepare("INSERT INTO InquiryItems (inquiry_id, product_id, service_id, quantity) VALUES (?, ?, ?, ?)");
+            foreach ($cleanProducts as $pid => $qty) {
+                $item->execute([$inquiryId, $pid, null, $qty]);
+            }
+            foreach ($cleanServices as $sid => $qty) {
+                $item->execute([$inquiryId, null, $sid, $qty]);
+            }
+
+            $pdo->commit();
+            redirect('inquiry.php?sent=1');
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $errors[] = 'Sorry, we could not save your inquiry. Please try again.';
+        }
+    }
+}
+
+$products = $pdo->query("SELECT product_id, name FROM Products ORDER BY name")->fetchAll();
+$services = $pdo->query("SELECT service_id, name FROM Services ORDER BY name")->fetchAll();
+
+include __DIR__ . '/includes/header.php';
+?>
+<?php if (isset($_GET['sent'])): ?>
+    <div class="card mx-auto" style="max-width: 36rem;">
+        <div class="card-body p-4 text-center">
+            <h4>Thank you, your inquiry has been sent</h4>
+            <p class="text-muted">Our team will contact you using the details you gave us.</p>
+            <a href="<?= e(url('browse.php')) ?>" class="btn btn-primary">Back to products &amp; services</a>
+        </div>
+    </div>
+<?php else: ?>
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <h3 class="mb-3">Make an inquiry</h3>
+            <p class="text-muted">No account is needed. We only ask for your contact details so we can get back to you.</p>
+
+            <?php foreach ($errors as $err): ?>
+                <div class="alert alert-danger py-2"><?= e($err) ?></div>
+            <?php endforeach; ?>
+
+            <form method="post" class="card card-body p-4" novalidate>
+                <?= csrf_field() ?>
+                <?php
+                // One block per kind of item. Each starts with one row (or the rows we are re-showing after an error).
+                $blocks = [
+                    ['key' => 'product', 'title' => 'Products',  'list' => $products, 'rows' => $productRows, 'idCol' => 'product_id', 'none' => '-- Choose a product --',  'add' => '+ Add another product'],
+                    ['key' => 'service', 'title' => 'Services',  'list' => $services, 'rows' => $serviceRows, 'idCol' => 'service_id', 'none' => '-- Choose a service --',  'add' => '+ Add another service'],
+                ];
+                foreach ($blocks as $blk):
+                    $rows = $blk['rows'] ?: [['', 1]];
+                    $renderRow = function (string $selId, string $qty) use ($blk) { ?>
+                        <div class="row g-2 mb-2 item-row">
+                            <div class="col-8 col-md-9">
+                                <select name="<?= $blk['key'] ?>_id[]" class="form-select" aria-label="<?= e($blk['title']) ?>">
+                                    <option value=""><?= e($blk['none']) ?></option>
+                                    <?php foreach ($blk['list'] as $opt): ?>
+                                        <option value="<?= (int) $opt[$blk['idCol']] ?>" <?= $selId === (string) $opt[$blk['idCol']] ? 'selected' : '' ?>><?= e($opt['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-2">
+                                <input type="number" name="<?= $blk['key'] ?>_qty[]" class="form-control" min="1" max="1000"
+                                       value="<?= e($qty) ?>" aria-label="Quantity">
+                            </div>
+                            <div class="col-2 col-md-1">
+                                <button type="button" class="btn btn-outline-secondary w-100 remove-row" title="Remove" aria-label="Remove this row">&times;</button>
+                            </div>
+                        </div>
+                    <?php }; ?>
+                    <fieldset class="mb-4 item-group" data-key="<?= $blk['key'] ?>">
+                        <legend class="form-label fs-6 mb-1"><?= e($blk['title']) ?> <span class="text-muted fw-normal">(optional, add as many as you need)</span></legend>
+                        <div class="row g-2 small text-muted mb-1"><div class="col-8 col-md-9">Item</div><div class="col-4 col-md-3">Quantity</div></div>
+                        <div class="rows">
+                            <?php foreach ($rows as [$selId, $qty]) { $renderRow((string) $selId, (string) $qty); } ?>
+                        </div>
+                        <template class="row-template"><?php $renderRow('', '1'); ?></template>
+                        <button type="button" class="btn btn-sm btn-outline-primary add-row"><?= e($blk['add']) ?></button>
+                    </fieldset>
+                <?php endforeach; ?>
+                <div class="form-text mb-3 mt-0">Choose at least one product or service. You can mix both.</div>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label" for="name">Your name</label>
+                    <input type="text" class="form-control" id="name" name="name" maxlength="100" value="<?= e($name) ?>" required>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="phone">Phone</label>
+                        <input type="text" class="form-control" id="phone" name="phone" maxlength="20" value="<?= e($phone) ?>">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="email">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" maxlength="100" value="<?= e($email) ?>">
+                    </div>
+                </div>
+                <div class="form-text mb-3 mt-0">Give at least one: a phone number or an email address.</div>
+                <div class="mb-3">
+                    <label class="form-label" for="message">Message (optional)</label>
+                    <textarea class="form-control" id="message" name="message" rows="3" maxlength="500"><?= e($message) ?></textarea>
+                </div>
+                <div>
+                    <button type="submit" class="btn btn-primary">Send inquiry</button>
+                    <a href="<?= e(url('browse.php')) ?>" class="btn btn-outline-primary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
+<?php if (!isset($_GET['sent'])): ?>
+<script>
+// "Add another" clones the hidden <template> row; the x button removes a row (the last row is just cleared).
+document.querySelectorAll('.item-group').forEach(function (group) {
+    var rows = group.querySelector('.rows');
+    var tpl = group.querySelector('.row-template');
+    group.querySelector('.add-row').addEventListener('click', function () {
+        rows.appendChild(tpl.content.cloneNode(true));
+    });
+    group.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.remove-row');
+        if (!btn) { return; }
+        var row = btn.closest('.item-row');
+        if (rows.querySelectorAll('.item-row').length > 1) {
+            row.remove();
+        } else {
+            row.querySelector('select').value = '';
+            row.querySelector('input').value = 1;
+        }
+    });
+});
+</script>
+<?php endif; ?>
+<?php include __DIR__ . '/includes/footer.php'; ?>
