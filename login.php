@@ -1,0 +1,62 @@
+<?php
+require __DIR__ . '/includes/init.php';
+
+// Already signed in? Go straight to the right dashboard.
+if (current_role()) {
+    redirect(dashboard_path());
+}
+
+$pageTitle = 'Staff / Admin Login';
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+
+    $stmt = $pdo->prepare("SELECT * FROM Users WHERE username = ?");
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+
+    if ($user && password_verify($password, $user['password'])) {
+        session_regenerate_id(true);   // new session id after login (prevents session fixation)
+        $_SESSION['user_id'] = $user['user_id'];
+        $_SESSION['name']    = $user['name'];
+        $_SESSION['role']    = $user['role'];
+        redirect(dashboard_path());
+    }
+    $error = 'Invalid username or password.';
+}
+
+include __DIR__ . '/includes/header.php';
+?>
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="card mt-4">
+            <div class="card-body p-4">
+                <h4 class="mb-1">Staff / Admin login</h4>
+                <p class="text-muted small">Authorised MK Engineering personnel only.</p>
+
+                <?php if ($error): ?><div class="alert alert-danger py-2"><?= e($error) ?></div><?php endif; ?>
+
+                <form method="post">
+                    <?= csrf_field() ?>
+                    <div class="mb-3">
+                        <label class="form-label" for="username">Username</label>
+                        <input type="text" class="form-control" id="username" name="username" autocomplete="username"
+                               value="<?= e($_POST['username'] ?? '') ?>" required autofocus>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="password">Password</label>
+                        <input type="password" class="form-control" id="password" name="password"
+                               autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Log in</button>
+                </form>
+            </div>
+        </div>
+        <p class="text-center mt-3 small"><a href="<?= e(url('index.php')) ?>">&larr; Back to home</a></p>
+    </div>
+</div>
+<?php include __DIR__ . '/includes/footer.php'; ?>
