@@ -6,11 +6,11 @@ Systems course project.
 
 ## Who can do what
 
-| Role | Login? | Can do |
-|------|--------|--------|
-| **Visitor / customer** | No | Browse products and services on the homepage and send one inquiry listing as many products and services as they need, each with a quantity (name + phone/email) |
-| **Staff** | Yes | Record orders (products and/or services), manage customers, follow up and convert inquiries, view invoices |
-| **Admin** | Yes | Everything staff can do, plus manage products, services and **staff accounts**, and view all reports (tables and charts) |
+| Role                   | Login? | Can do                                                                                                                                                          |
+| ---------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Visitor / customer** | No     | Browse products and services on the homepage and send one inquiry listing as many products and services as they need, each with a quantity (name + phone/email) |
+| **Staff**              | Yes    | Record orders (products and/or services), manage customers, follow up and convert inquiries, view invoices                                                      |
+| **Admin**              | Yes    | Everything staff can do, plus manage products, services and **staff accounts**, and view all reports (tables and charts)                                        |
 
 Only the admin can create staff accounts. Customers never log in: their details are stored only when they
 submit an inquiry or when staff add them.
@@ -38,10 +38,10 @@ offline copies described in `assets/vendor/README.txt` (recommended for presenta
 
 ## Demo logins (sample data — change before any real use)
 
-| Role | Username | Password |
-|------|----------|----------|
-| Admin | `bmk_admin` | `Admin@123` |
-| Staff | `cphiri_staff` | `Staff@123` |
+| Role  | Username         | Password    |
+| ----- | ---------------- | ----------- |
+| Admin | `mkadenda_admin` | `Admin@123` |
+| Staff | `cphiri_staff`   | `Staff@123` |
 
 ## Security features
 

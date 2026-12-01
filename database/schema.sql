@@ -116,12 +116,12 @@ CREATE TABLE InquiryItems (
 
 -- ============================================================
 -- SAMPLE DATA
--- Demo logins (change these before any real use):
---   admin  ->  bmk_admin     /  Admin@123
+-- Demo logins:
+--   admin  ->  mkadenda_admin / Admin@123
 --   staff  ->  cphiri_staff  /  Staff@123
 -- ============================================================
 INSERT INTO Users (name, username, password, role, email) VALUES
-('Billy Munyenyembe', 'bmk_admin',    '$2y$10$WmT6.OptAUwS1wg/0uwFI.ZUh8h8Un1ALYdOINZ7bqrkLxLT2W9.q', 'admin', 'admin@mkengineering.com'),
+('Mazuba Kadenda', 'mkadenda_admin',    '$2y$10$WmT6.OptAUwS1wg/0uwFI.ZUh8h8Un1ALYdOINZ7bqrkLxLT2W9.q', 'admin', 'admin@mkengineering.com'),
 ('Chanda Phiri',      'cphiri_staff', '$2y$10$vEr2H87vDh9fxkPZEuuIuOkOUF4Y1C64OTmX95odMgFedAac/1./m', 'staff', 'chanda@mkengineering.com');
 
 INSERT INTO Clients (name, email, phone, address) VALUES
