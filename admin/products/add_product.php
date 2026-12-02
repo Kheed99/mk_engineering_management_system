@@ -23,12 +23,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($price === null || $stock === null || $reorder === null) {
         $error = 'Price, stock and reorder level must be valid numbers that are not negative.';
     } else {
-        $stmt = $pdo->prepare(
-            "INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_level) VALUES (?, ?, ?, ?, ?)"
-        );
-        $stmt->execute([$v['name'], $v['category'], $price, $stock, $reorder]);
-        flash('Product added.');
-        redirect('admin/products/list.php');
+        try {
+            $image = save_uploaded_image($_FILES['image'] ?? [], $v['name']);
+            $stmt = $pdo->prepare(
+                "INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_level, image) VALUES (?, ?, ?, ?, ?, ?)"
+            );
+            $stmt->execute([$v['name'], $v['category'], $price, $stock, $reorder, $image]);
+            flash('Product added.');
+            redirect('admin/products/list.php');
+        } catch (RuntimeException $ex) {
+            $error = $ex->getMessage();
+        }
     }
 }
 
@@ -37,7 +42,7 @@ include __DIR__ . '/../../includes/header.php';
 <div class="page-title"><h3>Add product</h3></div>
 <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
 
-<form method="post" class="card card-body p-4 col-lg-6">
+<form method="post" enctype="multipart/form-data" class="card card-body p-4 col-lg-6">
     <?= csrf_field() ?>
     <div class="mb-3"><label class="form-label">Product name</label>
         <input type="text" name="name" class="form-control" maxlength="100" value="<?= e($v['name']) ?>" required></div>
@@ -51,6 +56,9 @@ include __DIR__ . '/../../includes/header.php';
         <div class="col-6 mb-3"><label class="form-label">Reorder level</label>
             <input type="number" min="0" name="reorder_level" class="form-control" value="<?= e($v['reorder_level']) ?>"></div>
     </div>
+    <div class="mb-3"><label class="form-label">Photo (optional)</label>
+        <input type="file" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
+        <div class="form-text">JPG, PNG or WebP, up to 2 MB.</div></div>
     <div><button class="btn btn-primary">Save product</button> <a href="list.php" class="btn btn-outline-primary">Cancel</a></div>
 </form>
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

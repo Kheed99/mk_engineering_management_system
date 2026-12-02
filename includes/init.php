@@ -114,3 +114,60 @@ function money_amount($value): ?float
     }
     return round((float) $value, 2);
 }
+
+/**
+ * Product photos live in assets/pictures/. The database stores only the file name.
+ * The name may be given with its extension ("MCB.jpg") or without ("MCB"): we look for the file either way.
+ * Returns the public URL, or null when the product has no photo (the page then shows a placeholder).
+ */
+function product_image_url(?string $file): ?string
+{
+    $file = basename(trim((string) $file));          // basename() blocks "../" tricks
+    if ($file === '') {
+        return null;
+    }
+    $dir = __DIR__ . '/../assets/pictures/';
+    $candidates = [$file];
+    foreach (['jpg', 'jpeg', 'png', 'webp', 'jfif', 'gif', 'avif'] as $ext) {
+        $candidates[] = $file . '.' . $ext;
+    }
+    foreach ($candidates as $name) {
+        if (is_file($dir . $name)) {
+            return url('assets/pictures/' . rawurlencode($name));
+        }
+    }
+    return null;
+}
+
+/**
+ * Save an uploaded product photo into assets/pictures/ and return the stored file name.
+ * Returns null when no file was chosen. Throws RuntimeException with a friendly message when the file is not acceptable.
+ */
+function save_uploaded_image(array $file, string $baseName): ?string
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        throw new RuntimeException('The photo could not be uploaded. Try a smaller file.');
+    }
+    if ($file['size'] > 2 * 1024 * 1024) {
+        throw new RuntimeException('The photo must be 2 MB or smaller.');
+    }
+    $info = @getimagesize($file['tmp_name']);        // reads the real file contents, not just the name
+    $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+    if (!$info || !isset($types[$info[2]])) {
+        throw new RuntimeException('The photo must be a JPG, PNG or WebP image.');
+    }
+    $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($baseName)), '-') ?: 'item';
+    $name = $slug . '-' . bin2hex(random_bytes(3)) . '.' . $types[$info[2]];
+    $dir  = __DIR__ . '/../assets/pictures/';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
+        throw new RuntimeException('The pictures folder could not be created.');
+    }
+    if (!move_uploaded_file($file['tmp_name'], $dir . $name)) {
+        throw new RuntimeException('The photo could not be saved.');
+    }
+    return $name;
+}
+

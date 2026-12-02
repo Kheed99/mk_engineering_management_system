@@ -6,7 +6,7 @@ $activeNav = 'browse';
 
 // Public page: customers see names, prices and availability, but never exact stock counts.
 $products = $pdo->query(
-    "SELECT product_id, name, category, unit_price, quantity_in_stock FROM Products ORDER BY category, name"
+    "SELECT product_id, name, category, unit_price, quantity_in_stock, image FROM Products ORDER BY category, name"
 )->fetchAll();
 $services = $pdo->query(
     "SELECT service_id, name, description, rate FROM Services ORDER BY name"
@@ -24,6 +24,12 @@ include __DIR__ . '/includes/header.php';
     <?php foreach ($products as $p): ?>
         <div class="col-sm-6 col-lg-4 col-xl-3 item" data-search="<?= e(strtolower($p['name'] . ' ' . $p['category'])) ?>">
             <div class="card item-card">
+                <?php $img = product_image_url($p['image']); ?>
+                <?php if ($img): ?>
+                    <img src="<?= e($img) ?>" alt="<?= e($p['name']) ?>" class="item-img" loading="lazy">
+                <?php else: ?>
+                    <div class="item-img placeholder">No photo yet</div>
+                <?php endif; ?>
                 <div class="card-body d-flex flex-column">
                     <div class="text-muted small"><?= e($p['category'] ?: 'General') ?></div>
                     <h6 class="mb-2"><?= e($p['name']) ?></h6>

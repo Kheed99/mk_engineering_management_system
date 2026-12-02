@@ -6,11 +6,11 @@ Systems course project.
 
 ## Who can do what
 
-| Role                   | Login? | Can do                                                                                                                                                          |
-| ---------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Visitor / customer** | No     | Browse products and services on the homepage and send one inquiry listing as many products and services as they need, each with a quantity (name + phone/email) |
-| **Staff**              | Yes    | Record orders (products and/or services), manage customers, follow up and convert inquiries, view invoices                                                      |
-| **Admin**              | Yes    | Everything staff can do, plus manage products, services and **staff accounts**, and view all reports (tables and charts)                                        |
+| Role | Login? | Can do |
+|------|--------|--------|
+| **Visitor / customer** | No | Browse products and services on the homepage and send one inquiry listing as many products and services as they need, each with a quantity (name + phone/email) |
+| **Staff** | Yes | Record orders (products and/or services), manage customers, follow up and convert inquiries, view invoices |
+| **Admin** | Yes | Everything staff can do, plus manage products, services and **staff accounts**, and view all reports (tables and charts) |
 
 Only the admin can create staff accounts. Customers never log in: their details are stored only when they
 submit an inquiry or when staff add them.
@@ -27,7 +27,7 @@ submit an inquiry or when staff add them.
 3. Open `http://localhost/phpmyadmin`, then **Import** `database/schema.sql`.
    (Already built an earlier version? Select `mk_engineering_db`, open the **SQL** tab and run
    `database/migrate_to_v2.sql` if you have the Day-1 database, then `database/migrate_to_v3.sql`
-   for multi-item inquiries. Your data is kept.)
+   for multi-item inquiries, then `database/migrate_to_v4.sql` for product photos. Your data is kept.)
 4. Open `http://localhost/mk_engineering/`.
 
 If you place the project in a different folder name, change `BASE_URL` in `config/config.php`.
@@ -38,10 +38,10 @@ offline copies described in `assets/vendor/README.txt` (recommended for presenta
 
 ## Demo logins (sample data — change before any real use)
 
-| Role  | Username         | Password    |
-| ----- | ---------------- | ----------- |
+| Role | Username | Password |
+|------|----------|----------|
 | Admin | `mkadenda_admin` | `Admin@123` |
-| Staff | `cphiri_staff`   | `Staff@123` |
+| Staff | `cphiri_staff` | `Staff@123` |
 
 ## Security features
 
@@ -62,5 +62,6 @@ staff/                               dashboard, orders, invoices, inquiries, cus
 includes/                            init (helpers), header, footer
 config/                              config.php (base URL), db.php (connection)
 assets/theme.css                     navy + orange theme
-database/                            schema.sql, migrate_to_v2.sql, migrate_to_v3.sql
+assets/pictures/                     product photos (file names are stored in Products.image)
+database/                            schema.sql, migrate_to_v2.sql, migrate_to_v3.sql, migrate_to_v4.sql
 ```

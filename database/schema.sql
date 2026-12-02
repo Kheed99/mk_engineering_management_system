@@ -46,7 +46,8 @@ CREATE TABLE Products (
     category          VARCHAR(50),
     unit_price        DECIMAL(10,2) NOT NULL,
     quantity_in_stock INT           NOT NULL DEFAULT 0,
-    reorder_level     INT           NOT NULL DEFAULT 5
+    reorder_level     INT           NOT NULL DEFAULT 5,
+    image             VARCHAR(150)  NULL            -- file name in assets/pictures/ (no path)
 );
 
 -- 4. Services
@@ -116,8 +117,8 @@ CREATE TABLE InquiryItems (
 
 -- ============================================================
 -- SAMPLE DATA
--- Demo logins:
---   admin  ->  mkadenda_admin / Admin@123
+-- Demo logins (change these before any real use):
+--   admin  ->  mkadenda_admin     /  Admin@123
 --   staff  ->  cphiri_staff  /  Staff@123
 -- ============================================================
 INSERT INTO Users (name, username, password, role, email) VALUES
@@ -129,12 +130,17 @@ INSERT INTO Clients (name, email, phone, address) VALUES
 ('Zesco Depot Ltd', 'depot@zesco.co.zm',  '0955987654', 'Lusaka'),
 ('Chipo Banda',     'chipo@example.com',  '0966111222', 'Ndola');
 
-INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_level) VALUES
-('Circuit Breaker 20A',      'Switchgear',  85.00, 40, 10),
-('LED Panel Light',          'Lighting',   210.00, 34,  8),
-('2.5mm Cable (roll)',       'Cabling',    480.00, 15,  5),
-('Distribution Board 8-way', 'Switchgear', 620.00, 12,  4),
-('Socket Outlet 13A',        'Accessories', 35.00, 60, 15);
+-- The 9 products that have photos in assets/pictures/ (prices and stock are sample values)
+INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_level, image) VALUES
+('MCB',                'Switchgear',   85.00, 40, 10, 'MCB'),
+('1P MCB',             'Switchgear',   45.00, 50, 10, '1P MCB'),
+('Cable Roll',         'Cabling',     480.00, 15,  5, 'cable roll'),
+('8-way DB',           'Switchgear',  620.00, 12,  4, '8-way DB'),
+('13A Socket',         'Accessories',  35.00, 60, 15, '13A socket'),
+('4P MCB',             'Switchgear',  260.00, 20,  5, '4P MCB'),
+('16A Floater Switch', 'Controls',    150.00, 18,  5, '16A floater switch'),
+('ATS',                'Switchgear', 1450.00,  6,  2, 'ATS'),
+('Contactor',          'Controls',    320.00, 25,  6, 'contactor');
 
 INSERT INTO Services (name, description, rate) VALUES
 ('Panel Wiring Installation', 'Full wiring installation for a distribution panel', 500.00),
