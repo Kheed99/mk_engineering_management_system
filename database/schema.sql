@@ -1,32 +1,34 @@
 -- ============================================================
 -- MK Engineering Product and Service Management System
--- FRESH INSTALL: creates the database, all 8 tables and sample data.
+-- FRESH INSTALL: creates the database, all 11 tables and sample data.
 -- Run in phpMyAdmin: Import tab (or paste into the SQL tab).
 --
--- Already have the old database from Day 1? Use migrate_to_v2.sql instead.
+-- Already have an older database? Use the migrate_to_v2 ... v5 files instead (they keep your data).
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS mk_engineering_db
     CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE mk_engineering_db;
 
-DROP TABLE IF EXISTS InquiryItems;
-DROP TABLE IF EXISTS Inquiries;
 DROP TABLE IF EXISTS OrderServices;
 DROP TABLE IF EXISTS OrderProducts;
 DROP TABLE IF EXISTS Orders;
+DROP TABLE IF EXISTS QuotationItems;
+DROP TABLE IF EXISTS Quotations;
+DROP TABLE IF EXISTS InquiryItems;
+DROP TABLE IF EXISTS Inquiries;
 DROP TABLE IF EXISTS Services;
 DROP TABLE IF EXISTS Products;
 DROP TABLE IF EXISTS Clients;
 DROP TABLE IF EXISTS Users;
 
--- 1. Users: admin and staff accounts (the only people who log in)
+-- 1. Users: everyone who logs in: admin, staff, and customers who chose to register
 CREATE TABLE Users (
     user_id  INT AUTO_INCREMENT PRIMARY KEY,
     name     VARCHAR(100) NOT NULL,
     username VARCHAR(50)  NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,              -- always a password_hash() value, never plain text
-    role     ENUM('admin', 'staff') NOT NULL,
+    role     ENUM('admin', 'staff', 'customer') NOT NULL,   -- customers register themselves; staff accounts are created by the admin
     email    VARCHAR(100)
 );
 
@@ -36,6 +38,7 @@ CREATE TABLE Clients (
     name      VARCHAR(100) NOT NULL,
     email     VARCHAR(100) UNIQUE,
     phone     VARCHAR(20),
+    whatsapp  VARCHAR(20) NULL,                  -- where quotations/invoices are sent when there is no email
     address   VARCHAR(150)
 );
 
@@ -64,6 +67,7 @@ CREATE TABLE Orders (
     client_id    INT           NOT NULL,
     order_date   DATE          NOT NULL,
     total_amount DECIMAL(10,2) DEFAULT 0,
+    quotation_id INT           NULL UNIQUE,      -- set when the order came from an accepted quotation (FK added below)
     FOREIGN KEY (client_id) REFERENCES Clients(client_id)
 );
 
@@ -93,10 +97,12 @@ CREATE TABLE OrderServices (
 CREATE TABLE Inquiries (
     inquiry_id     INT AUTO_INCREMENT PRIMARY KEY,
     client_id      INT  NOT NULL,
+    user_id        INT  NULL,                    -- the customer account that made it (NULL for a guest)
     message        VARCHAR(500) NULL,
     date_requested DATE NOT NULL,
     status         ENUM('pending', 'contacted', 'closed') NOT NULL DEFAULT 'pending',
-    CONSTRAINT fk_inquiries_client FOREIGN KEY (client_id) REFERENCES Clients(client_id)
+    CONSTRAINT fk_inquiries_client FOREIGN KEY (client_id) REFERENCES Clients(client_id),
+    CONSTRAINT fk_inquiries_user   FOREIGN KEY (user_id)   REFERENCES Users(user_id) ON DELETE SET NULL
 );
 
 -- 9. InquiryItems: the products and services a customer asked about (one row per item, with a quantity).
@@ -115,15 +121,51 @@ CREATE TABLE InquiryItems (
     CONSTRAINT chk_inqitems_qty CHECK (quantity >= 1)
 );
 
+-- 10. Quotations: staff price an inquiry before any sale. One quotation per inquiry.
+CREATE TABLE Quotations (
+    quotation_id INT AUTO_INCREMENT PRIMARY KEY,
+    inquiry_id   INT           NOT NULL UNIQUE,
+    client_id    INT           NOT NULL,
+    created_by   INT           NULL,
+    quote_date   DATE          NOT NULL,
+    valid_until  DATE          NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status       ENUM('sent', 'accepted', 'declined') NOT NULL DEFAULT 'sent',
+    CONSTRAINT fk_quotes_inquiry FOREIGN KEY (inquiry_id) REFERENCES Inquiries(inquiry_id),
+    CONSTRAINT fk_quotes_client  FOREIGN KEY (client_id)  REFERENCES Clients(client_id),
+    CONSTRAINT fk_quotes_user    FOREIGN KEY (created_by) REFERENCES Users(user_id) ON DELETE SET NULL
+);
+
+-- 11. QuotationItems: the priced lines of a quotation. Exactly one of product_id / service_id per row.
+CREATE TABLE QuotationItems (
+    quotation_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    quotation_id      INT           NOT NULL,
+    product_id        INT           NULL,
+    service_id        INT           NULL,
+    quantity          INT           NOT NULL DEFAULT 1,
+    unit_price        DECIMAL(10,2) NOT NULL,
+    CONSTRAINT fk_quoteitems_quote   FOREIGN KEY (quotation_id) REFERENCES Quotations(quotation_id) ON DELETE CASCADE,
+    CONSTRAINT fk_quoteitems_product FOREIGN KEY (product_id)   REFERENCES Products(product_id),
+    CONSTRAINT fk_quoteitems_service FOREIGN KEY (service_id)   REFERENCES Services(service_id),
+    CONSTRAINT chk_quoteitems_one CHECK ((product_id IS NOT NULL AND service_id IS NULL)
+                                      OR (product_id IS NULL AND service_id IS NOT NULL)),
+    CONSTRAINT chk_quoteitems_qty CHECK (quantity >= 1)
+);
+
+-- Orders can point back to the quotation they came from.
+ALTER TABLE Orders ADD CONSTRAINT fk_orders_quotation FOREIGN KEY (quotation_id) REFERENCES Quotations(quotation_id);
+
 -- ============================================================
 -- SAMPLE DATA
 -- Demo logins (change these before any real use):
 --   admin  ->  mkadenda_admin     /  Admin@123
 --   staff  ->  cphiri_staff  /  Staff@123
+--   customer -> chipo@example.com / Customer@123   (log in with the email as the username)
 -- ============================================================
 INSERT INTO Users (name, username, password, role, email) VALUES
 ('Mazuba Kadenda', 'mkadenda_admin',    '$2y$10$WmT6.OptAUwS1wg/0uwFI.ZUh8h8Un1ALYdOINZ7bqrkLxLT2W9.q', 'admin', 'admin@mkengineering.com'),
-('Chanda Phiri',      'cphiri_staff', '$2y$10$vEr2H87vDh9fxkPZEuuIuOkOUF4Y1C64OTmX95odMgFedAac/1./m', 'staff', 'chanda@mkengineering.com');
+('Chanda Phiri',      'cphiri_staff', '$2y$10$vEr2H87vDh9fxkPZEuuIuOkOUF4Y1C64OTmX95odMgFedAac/1./m', 'staff', 'chanda@mkengineering.com'),
+('Chipo Banda', 'chipo@example.com', '$2y$10$H6ZgGfCzAmXxEFCGaWpkHejydR7cZZdDfBUiLhL0ptzhK51BcEhjm', 'customer', 'chipo@example.com');
 
 INSERT INTO Clients (name, email, phone, address) VALUES
 ('Mwansa Kunda',    'mwansa@example.com', '0977123456', 'Kitwe, Copperbelt'),
@@ -153,8 +195,8 @@ INSERT INTO OrderProducts (order_id, product_id, quantity, unit_price) VALUES (1
 INSERT INTO OrderServices (order_id, service_id, quantity, rate)       VALUES (1, 1, 1, 500.00);
 
 -- One sample inquiry with two items: 2 distribution boards (product 4) and 1 wiring installation (service 1)
-INSERT INTO Inquiries (client_id, message, date_requested, status)
-VALUES (3, 'Please quote for two boards and the installation.', CURDATE(), 'pending');
+INSERT INTO Inquiries (client_id, user_id, message, date_requested, status)
+VALUES (3, 3, 'Please quote for two boards and the installation.', CURDATE(), 'pending');
 INSERT INTO InquiryItems (inquiry_id, product_id, service_id, quantity) VALUES
 (1, 4, NULL, 2),
 (1, NULL, 1, 1);
