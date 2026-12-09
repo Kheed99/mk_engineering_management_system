@@ -39,7 +39,7 @@ function money($amount): string
     return 'K' . number_format((float) $amount, 2);
 }
 
-/** Role of the logged-in user: 'admin', 'staff', or null for a visitor. */
+/** Role of the logged-in user: 'admin', 'staff', 'customer', or null for a visitor. */
 function current_role(): ?string
 {
     return $_SESSION['role'] ?? null;
@@ -55,7 +55,69 @@ function require_role(array $roles): void
 
 function dashboard_path(): string
 {
-    return current_role() === 'admin' ? 'admin/dashboard.php' : 'staff/dashboard.php';
+    switch (current_role()) {
+        case 'admin':    return 'admin/dashboard.php';
+        case 'customer': return 'customer/dashboard.php';
+        default:         return 'staff/dashboard.php';
+    }
+}
+
+/* ---------- Reference codes and contact helpers ---------- */
+
+/** Customer-facing reference for an inquiry id: 7 -> "INQ-0007". Quotations use "QUO-0003". */
+function ref_code(string $prefix, int $id): string
+{
+    return sprintf('%s-%04d', $prefix, $id);
+}
+
+/** "INQ-0007", "inq 7" or "7" -> 7 (or null). */
+function parse_ref(string $text, string $prefix = 'INQ'): ?int
+{
+    if (preg_match('/^\s*(?:' . preg_quote($prefix, '/') . '[\s-]*)?(\d{1,9})\s*$/i', $text, $m)) {
+        return (int) $m[1];
+    }
+    return null;
+}
+
+/** Only the digits of a phone number, with a Zambian local number (0977...) turned into 260977... for WhatsApp links. */
+function whatsapp_digits(?string $number): string
+{
+    $d = preg_replace('/\D+/', '', (string) $number);
+    if (strlen($d) === 10 && $d[0] === '0') {
+        $d = '260' . substr($d, 1);
+    }
+    return $d;
+}
+
+/** Same number typed differently ("+260 977 123456" vs "0977123456") compares equal. */
+function same_number(?string $a, ?string $b): bool
+{
+    $x = whatsapp_digits($a);
+    $y = whatsapp_digits($b);
+    return $x !== '' && $x === $y;
+}
+
+/** Friendly wording of an inquiry status for customers. */
+function inquiry_status_label(string $status): string
+{
+    return ['pending' => 'Received', 'contacted' => 'In progress', 'closed' => 'Completed'][$status] ?? $status;
+}
+
+/** Quotation status as shown to people: a "sent" quotation past its date reads "Expired". */
+function quotation_state(array $q): string
+{
+    if ($q['status'] === 'sent' && $q['valid_until'] < date('Y-m-d')) {
+        return 'expired';
+    }
+    return $q['status'];
+}
+
+function quotation_badge(string $state): string
+{
+    $map = ['sent' => ['text-bg-primary', 'Awaiting your reply'], 'accepted' => ['text-bg-success', 'Accepted'],
+            'declined' => ['text-bg-secondary', 'Declined'], 'expired' => ['text-bg-warning', 'Expired']];
+    [$class, $label] = $map[$state] ?? ['text-bg-light', $state];
+    return '<span class="badge ' . $class . '">' . e($label) . '</span>';
 }
 
 /* ---------- CSRF protection for every form that changes data ---------- */
