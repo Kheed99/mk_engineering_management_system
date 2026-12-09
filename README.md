@@ -8,16 +8,25 @@ Systems course project.
 
 | Role | Login? | Can do |
 |------|--------|--------|
-| **Visitor / customer** | No | Browse products and services on the homepage and send one inquiry listing as many products and services as they need, each with a quantity (name + phone/email) |
+| **Guest (no account)** | No | Browse products and services and send one inquiry listing as many products and services as they need, each with a quantity. Must give an email or WhatsApp number, and gets a reference code (INQ-0007) to track the inquiry |
+| **Registered customer** | Yes (optional) | Everything a guest can do, plus a My Account page: track inquiries, view and accept quotations, view invoices |
 | **Staff** | Yes | Record orders (products and/or services), manage customers, follow up and convert inquiries, view invoices |
 | **Admin** | Yes | Everything staff can do, plus manage products, services and **staff accounts**, and view all reports (tables and charts) |
 
-Only the admin can create staff accounts. Customers never log in: their details are stored only when they
-submit an inquiry or when staff add them.
+Only the admin can create staff accounts. Customers can register themselves (the role is fixed to `customer`) or
+stay guests. A customer sees only their own inquiries, quotations and invoices.
 
-## Database (9 tables)
+## How an inquiry becomes an invoice
 
-`Users`, `Clients`, `Products`, `Services`, `Orders`, `OrderProducts`, `OrderServices`, `Inquiries`, `InquiryItems`
+1. Customer sends an **inquiry** (guest or registered).
+2. Staff open it and create a **quotation** (prices, valid for N days). Registered customers see it in My Account;
+   for guests, staff press **Send by WhatsApp** or **Send by email**, which open the message ready to send.
+3. The customer accepts (registered customers click Accept; for guests, staff mark it accepted).
+4. Staff press **Convert to order & invoice**. Stock is deducted at this point, using the quoted prices.
+
+## Database (11 tables)
+
+`Users`, `Clients`, `Products`, `Services`, `Orders`, `OrderProducts`, `OrderServices`, `Inquiries`, `InquiryItems`, `Quotations`, `QuotationItems`
 (normalised to 3NF, foreign keys on every relationship).
 
 ## Setup on XAMPP (Windows)
@@ -27,7 +36,8 @@ submit an inquiry or when staff add them.
 3. Open `http://localhost/phpmyadmin`, then **Import** `database/schema.sql`.
    (Already built an earlier version? Select `mk_engineering_db`, open the **SQL** tab and run
    `database/migrate_to_v2.sql` if you have the Day-1 database, then `database/migrate_to_v3.sql`
-   for multi-item inquiries, then `database/migrate_to_v4.sql` for product photos. Your data is kept.)
+   for multi-item inquiries, then `database/migrate_to_v4.sql` for product photos, then `database/migrate_to_v5.sql` for customer accounts and
+   quotations. Your data is kept.)
 4. Open `http://localhost/mk_engineering/`.
 
 If you place the project in a different folder name, change `BASE_URL` in `config/config.php`.
@@ -42,6 +52,7 @@ offline copies described in `assets/vendor/README.txt` (recommended for presenta
 |------|----------|----------|
 | Admin | `mkadenda_admin` | `Admin@123` |
 | Staff | `cphiri_staff` | `Staff@123` |
+| Customer | `chipo@example.com` | `Customer@123` |
 
 ## Security features
 
@@ -49,19 +60,22 @@ offline copies described in `assets/vendor/README.txt` (recommended for presenta
 - All database access through PDO prepared statements (SQL injection protection)
 - Output escaped with `htmlspecialchars()` (XSS protection)
 - CSRF token on every form that changes data; deletes only work as POST
-- Role checks on every protected page; session id regenerated at login
+- Role checks on every protected page; session id regenerated at login; customers can only open their own quotations and invoices
 - Order creation runs inside a database transaction, so stock and orders never end up half-saved
 
 ## Project structure
 
 ```
 index.php, browse.php, inquiry.php   public pages
-login.php, logout.php                staff / admin login
+track.php, register.php              guest tracking, customer sign-up
+login.php, logout.php                login for staff, admin and customers
+quotation.php                        quotation page (staff and the owning customer)
+customer/                            customer dashboard (inquiries, quotations, invoices)
 admin/                               dashboard, products, services, staff accounts, reports
 staff/                               dashboard, orders, invoices, inquiries, customers
 includes/                            init (helpers), header, footer
 config/                              config.php (base URL), db.php (connection)
 assets/theme.css                     navy + orange theme
 assets/pictures/                     product photos (file names are stored in Products.image)
-database/                            schema.sql, migrate_to_v2.sql, migrate_to_v3.sql, migrate_to_v4.sql
+database/                            schema.sql, migrate_to_v2.sql ... migrate_to_v5.sql
 ```
