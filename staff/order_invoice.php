@@ -1,9 +1,10 @@
 <?php
 require __DIR__ . '/../includes/init.php';
-require_role(['staff', 'admin']);
+require_role(['staff', 'admin', 'customer']);   // a customer may open only their own invoice (checked below)
+$isStaff = in_array(current_role(), ['staff', 'admin'], true);
 
 $pageTitle = 'Invoice';
-$activeNav = 'orders';
+$activeNav = $isStaff ? 'orders' : 'account';
 
 $orderId = whole_number($_GET['id'] ?? '');
 
@@ -14,9 +15,27 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute([$orderId]);
 $order = $stmt->fetch();
+if (!$order && !$isStaff) {
+    flash('Invoice not found.', 'danger');
+    redirect('customer/dashboard.php');
+}
 if (!$order) {
     flash('Order not found.', 'danger');
     redirect('staff/orders.php');
+}
+if (!$isStaff) {
+    // Customer: the order must come from a quotation on an inquiry made from THEIR account.
+    $own = $pdo->prepare(
+        "SELECT 1 FROM Orders o
+         JOIN Quotations q ON o.quotation_id = q.quotation_id
+         JOIN Inquiries i ON q.inquiry_id = i.inquiry_id
+         WHERE o.order_id = ? AND i.user_id = ?"
+    );
+    $own->execute([$orderId, $_SESSION['user_id']]);
+    if (!$own->fetchColumn()) {
+        flash('Invoice not found.', 'danger');
+        redirect('customer/dashboard.php');
+    }
 }
 
 $stmt = $pdo->prepare(
@@ -73,8 +92,12 @@ include __DIR__ . '/../includes/header.php';
 
     <div class="mt-3 no-print">
         <button class="btn btn-navy" onclick="window.print()">Print invoice</button>
-        <a href="create_order.php" class="btn btn-primary">New order</a>
-        <a href="orders.php" class="btn btn-outline-primary">All orders</a>
+        <?php if ($isStaff): ?>
+            <a href="create_order.php" class="btn btn-primary">New order</a>
+            <a href="orders.php" class="btn btn-outline-primary">All orders</a>
+        <?php else: ?>
+            <a href="<?= e(url('customer/dashboard.php')) ?>" class="btn btn-outline-primary">Back to my account</a>
+        <?php endif; ?>
     </div>
 </div></div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>
