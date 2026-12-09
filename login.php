@@ -6,7 +6,7 @@ if (current_role()) {
     redirect(dashboard_path());
 }
 
-$pageTitle = 'Staff / Admin Login';
+$pageTitle = 'Log in';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -35,15 +35,15 @@ include __DIR__ . '/includes/header.php';
     <div class="col-md-5 col-lg-4">
         <div class="card mt-4">
             <div class="card-body p-4">
-                <h4 class="mb-1">Staff / Admin login</h4>
-                <p class="text-muted small">Authorised MK Engineering personnel only.</p>
+                <h4 class="mb-1">Log in</h4>
+                <p class="text-muted small">For MK Engineering staff and admin, and for customers who have registered.</p>
 
                 <?php if ($error): ?><div class="alert alert-danger py-2"><?= e($error) ?></div><?php endif; ?>
 
                 <form method="post">
                     <?= csrf_field() ?>
                     <div class="mb-3">
-                        <label class="form-label" for="username">Username</label>
+                        <label class="form-label" for="username">Username (customers: your email)</label>
                         <input type="text" class="form-control" id="username" name="username" autocomplete="username"
                                value="<?= e($_POST['username'] ?? '') ?>" required autofocus>
                     </div>
@@ -56,7 +56,8 @@ include __DIR__ . '/includes/header.php';
                 </form>
             </div>
         </div>
-        <p class="text-center mt-3 small"><a href="<?= e(url('index.php')) ?>">&larr; Back to home</a></p>
+        <p class="text-center mt-3 small mb-1">New customer? <a href="<?= e(url('register.php')) ?>">Create an account</a> (optional, you can also send inquiries without one)</p>
+        <p class="text-center small"><a href="<?= e(url('index.php')) ?>">&larr; Back to home</a></p>
     </div>
 </div>
 <?php include __DIR__ . '/includes/footer.php'; ?>
