@@ -15,7 +15,7 @@ include __DIR__ . '/includes/header.php';
         <h1>Electrical products and <span class="accent">engineering services</span>, under one roof.</h1>
         <p class="lead mt-3 mb-0">
             MK Engineering supplies electrical equipment and delivers installation, fault diagnosis and
-            cabling services. Browse what we offer and send us an inquiry, no account needed.
+            cabling services. Browse what we offer and send us an inquiry. An account is optional.
         </p>
     </div>
 </section>
@@ -38,15 +38,19 @@ include __DIR__ . '/includes/header.php';
         <div class="col-md-6">
             <div class="card action-card navy">
                 <div class="card-body p-4">
-                    <h4>Staff and admin</h4>
                     <?php if (current_role()): ?>
-                        <p class="text-muted">You are signed in as <?= e($_SESSION['name'] ?? '') ?> (<?= e(current_role()) ?>).</p>
-                        <a href="<?= e(url(dashboard_path())) ?>" class="btn btn-navy">Go to my dashboard</a>
+                        <h4>Welcome back</h4>
+                        <p class="text-muted">You are signed in as <?= e($_SESSION['name'] ?? '') ?><?= current_role() === 'customer' ? '' : ' (' . e(current_role()) . ')' ?>.</p>
+                        <a href="<?= e(url(dashboard_path())) ?>" class="btn btn-navy">Go to my <?= current_role() === 'customer' ? 'account' : 'dashboard' ?></a>
                     <?php else: ?>
+                        <h4>Log in or register</h4>
                         <p class="text-muted">
-                            Sign in to manage stock, record orders and follow up on customer inquiries.
+                            Customers can register (optional) to track inquiries and see quotations and invoices online.
+                            Staff and admin sign in here too.
                         </p>
-                        <a href="<?= e(url('login.php')) ?>" class="btn btn-navy">Staff / Admin login</a>
+                        <a href="<?= e(url('login.php')) ?>" class="btn btn-navy">Log in</a>
+                        <a href="<?= e(url('register.php')) ?>" class="btn btn-outline-primary">Register</a>
+                        <a href="<?= e(url('track.php')) ?>" class="btn btn-link">Track an inquiry</a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -66,14 +70,14 @@ include __DIR__ . '/includes/header.php';
             <div class="card h-100"><div class="card-body">
                 <span class="step-num mb-2">2</span>
                 <h6 class="mb-1">Send an inquiry</h6>
-                <p class="text-muted small mb-0">Leave your name and contact details. No login or payment is needed.</p>
+                <p class="text-muted small mb-0">Leave your name and an email or WhatsApp number. An account is optional and no payment is needed.</p>
             </div></div>
         </div>
         <div class="col-md-4">
             <div class="card h-100"><div class="card-body">
                 <span class="step-num mb-2">3</span>
                 <h6 class="mb-1">We contact you</h6>
-                <p class="text-muted small mb-0">Our staff follow up and arrange your order or service visit.</p>
+                <p class="text-muted small mb-0">We send you a quotation. If you accept, we arrange your order or service visit and invoice you.</p>
             </div></div>
         </div>
     </div>
