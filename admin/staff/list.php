@@ -5,7 +5,7 @@ require_role(['admin']);   // only the admin can see or manage staff accounts
 $pageTitle = 'Staff Accounts';
 $activeNav = 'staff';
 
-$users = $pdo->query("SELECT user_id, name, username, role, email FROM Users ORDER BY role, name")->fetchAll();
+$users = $pdo->query("SELECT user_id, name, username, role, email FROM Users WHERE role IN ('admin', 'staff') ORDER BY role, name")->fetchAll();
 
 include __DIR__ . '/../../includes/header.php';
 ?>
