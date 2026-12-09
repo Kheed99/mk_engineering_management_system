@@ -46,18 +46,24 @@ function nav_item(string $key, string $path, string $label): void
                     <?php nav_item('orders', 'staff/orders.php', 'Orders'); ?>
                     <?php nav_item('inquiries', 'staff/inquiries.php', 'Inquiries'); ?>
                     <?php nav_item('customers', 'staff/customers.php', 'Customers'); ?>
+                <?php elseif ($role === 'customer'): ?>
+                    <?php nav_item('account', 'customer/dashboard.php', 'My Account'); ?>
+                    <?php nav_item('browse', 'browse.php', 'Products & Services'); ?>
+                    <?php nav_item('inquiry', 'inquiry.php', 'Make an Inquiry'); ?>
                 <?php else: ?>
                     <?php nav_item('home', 'index.php', 'Home'); ?>
                     <?php nav_item('browse', 'browse.php', 'Products & Services'); ?>
                     <?php nav_item('inquiry', 'inquiry.php', 'Make an Inquiry'); ?>
+                    <?php nav_item('track', 'track.php', 'Track an Inquiry'); ?>
                 <?php endif; ?>
             </ul>
             <div class="d-flex align-items-center gap-2">
                 <?php if ($role): ?>
-                    <span class="text-white-50 small"><?= e($_SESSION['name'] ?? '') ?> (<?= e($role) ?>)</span>
+                    <span class="text-white-50 small"><?= e($_SESSION['name'] ?? '') ?><?= $role === 'customer' ? '' : ' (' . e($role) . ')' ?></span>
                     <a href="<?= e(url('logout.php')) ?>" class="btn btn-sm btn-outline-light">Logout</a>
                 <?php else: ?>
-                    <a href="<?= e(url('login.php')) ?>" class="btn btn-sm btn-primary">Staff / Admin Login</a>
+                    <a href="<?= e(url('register.php')) ?>" class="btn btn-sm btn-outline-light">Register</a>
+                    <a href="<?= e(url('login.php')) ?>" class="btn btn-sm btn-primary">Log in</a>
                 <?php endif; ?>
             </div>
         </div>
