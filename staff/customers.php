@@ -1,4 +1,5 @@
 <?php
+// Staff: add and list customers.
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 

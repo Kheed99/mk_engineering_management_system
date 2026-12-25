@@ -1,4 +1,5 @@
 <?php
+// Homepage.
 require __DIR__ . '/includes/init.php';
 
 $pageTitle = 'Home';

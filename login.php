@@ -1,7 +1,7 @@
 <?php
+// Login for staff, admin and customers.
 require __DIR__ . '/includes/init.php';
 
-// Already signed in? Go straight to the right dashboard.
 if (current_role()) {
     redirect(dashboard_path());
 }
@@ -19,8 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$username]);
     $user = $stmt->fetch();
 
+    // Compare against the stored hash; the plain password is never stored.
     if ($user && password_verify($password, $user['password'])) {
-        session_regenerate_id(true);   // new session id after login (prevents session fixation)
+        // New session id after login prevents session fixation.
+        session_regenerate_id(true);
         $_SESSION['user_id'] = $user['user_id'];
         $_SESSION['name']    = $user['name'];
         $_SESSION['role']    = $user['role'];

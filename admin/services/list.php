@@ -1,4 +1,5 @@
 <?php
+// Admin: list of all services.
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 

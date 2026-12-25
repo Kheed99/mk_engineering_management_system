@@ -1,4 +1,5 @@
 <?php
+// Admin: delete a service (POST only).
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 

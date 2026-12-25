@@ -1,4 +1,3 @@
-/* MK Engineering theme — navy primary, orange secondary (same palette as the approved preview) */
 :root {
     --mk-navy: #1F4E79;
     --mk-navy-dark: #163a5c;
@@ -18,7 +17,6 @@ body { background: var(--mk-bg); color: #1b1f24; display: flex; flex-direction: 
 main { flex: 1 0 auto; }
 h1, h2, h3, h4, h5 { color: var(--mk-navy); }
 
-/* Navigation */
 .navbar-mk { background: var(--mk-navy); border-bottom: 3px solid var(--mk-orange); }
 .navbar-mk .nav-link { color: rgba(255, 255, 255, .8); }
 .navbar-mk .nav-link:hover, .navbar-mk .nav-link.active { color: #fff; }
@@ -28,7 +26,6 @@ h1, h2, h3, h4, h5 { color: var(--mk-navy); }
     padding: .1rem .45rem; border-radius: .3rem; margin-right: .4rem;
 }
 
-/* Buttons: orange for the main action, navy for secondary */
 .btn { font-weight: 600; }
 .btn-primary {
     --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
@@ -51,7 +48,6 @@ h1, h2, h3, h4, h5 { color: var(--mk-navy); }
     --bs-btn-active-bg: var(--mk-navy-dark); --bs-btn-active-border-color: var(--mk-navy-dark);
 }
 
-/* Cards, tables, forms */
 .card { border: 1px solid var(--mk-border); border-radius: .6rem; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
 .table thead th {
     background: var(--mk-navy); color: #fff; font-size: .78rem; font-weight: 600;
@@ -66,7 +62,6 @@ h1, h2, h3, h4, h5 { color: var(--mk-navy); }
 .page-title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
 .page-title h3 { margin: 0; }
 
-/* Dashboard stat cards and link tiles */
 .stat-card .label { font-size: .8rem; color: var(--mk-muted); text-transform: uppercase; letter-spacing: .04em; }
 .stat-card .value { font-size: 1.9rem; font-weight: 700; color: var(--mk-navy); line-height: 1.2; }
 .stat-card.warn { border-left: 4px solid var(--mk-orange); }
@@ -74,7 +69,6 @@ h1, h2, h3, h4, h5 { color: var(--mk-navy); }
 .tile { height: 100%; transition: transform .12s ease, box-shadow .12s ease; }
 .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16, 24, 40, .08); }
 
-/* Homepage */
 .hero { background: linear-gradient(135deg, var(--mk-navy-dark), var(--mk-navy)); color: #fff; padding: 4.5rem 0 5rem; }
 .hero h1 { color: #fff; font-weight: 700; font-size: clamp(2rem, 4.5vw, 3rem); }
 .hero .accent { color: var(--mk-orange); }
@@ -87,23 +81,19 @@ h1, h2, h3, h4, h5 { color: var(--mk-navy); }
     display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
 }
 
-/* Public catalogue */
 .item-card { height: 100%; }
 .item-price { font-weight: 700; color: var(--mk-navy); }
 
-/* Product photos */
 .item-img { display: block; width: 100%; height: 170px; object-fit: contain; background: #fff; padding: .5rem;
             border-bottom: 1px solid var(--mk-border); border-radius: .6rem .6rem 0 0; }
 .item-img.placeholder { display: flex; align-items: center; justify-content: center; background: var(--mk-orange-bg);
             color: var(--mk-orange-dark); font-size: .85rem; font-weight: 600; }
 .thumb { width: 44px; height: 44px; object-fit: contain; background: #fff; border: 1px solid var(--mk-border); border-radius: .35rem; }
 
-/* Report charts */
 .chart-box { position: relative; height: 260px; }
 
 .site-footer { background: var(--mk-navy-dark); color: rgba(255, 255, 255, .7); padding: 1rem 0; font-size: .85rem; margin-top: 3rem; }
 
-/* Invoice printing */
 @media print {
     .navbar-mk, .no-print, .site-footer { display: none !important; }
     body { background: #fff; }

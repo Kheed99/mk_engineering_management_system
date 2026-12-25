@@ -1,5 +1,5 @@
 <?php
-// Loaded at the top of every page: session, database, and small helper functions.
+// Startup file included by every page: session, database and helper functions.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -7,45 +7,44 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../config/config.php';
 require_once __DIR__ . '/../config/db.php';
 
-/** Escape text for safe output in HTML. */
+/** Escape a value for safe output in HTML (prevents XSS). */
 function e($value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-/**
- * Use a local copy of a front-end library from assets/vendor/ when it exists (works offline),
- * otherwise fall back to the CDN link.
- */
+/** Use the local copy of a library in assets/vendor when present, otherwise the CDN link. */
 function vendor_url(string $file, string $cdn): string
 {
     return is_file(__DIR__ . '/../assets/vendor/' . $file) ? url('assets/vendor/' . $file) : $cdn;
 }
 
-/** Build a URL inside the project, e.g. url('admin/dashboard.php'). */
+/** Build a full path from BASE_URL. */
 function url(string $path = ''): string
 {
     return BASE_URL . '/' . ltrim($path, '/');
 }
 
+/** Redirect to a page inside the project and stop the script. */
 function redirect(string $path): void
 {
     header('Location: ' . url($path));
     exit;
 }
 
+/** Format an amount as Kwacha. */
 function money($amount): string
 {
     return 'K' . number_format((float) $amount, 2);
 }
 
-/** Role of the logged-in user: 'admin', 'staff', 'customer', or null for a visitor. */
+/** Role of the logged-in user (admin, staff or customer), or null for a visitor. */
 function current_role(): ?string
 {
     return $_SESSION['role'] ?? null;
 }
 
-/** Send visitors without one of the allowed roles back to the login page. */
+/** Allow the page only for the given roles; anyone else is sent to the login page. */
 function require_role(array $roles): void
 {
     if (!in_array(current_role(), $roles, true)) {
@@ -53,6 +52,7 @@ function require_role(array $roles): void
     }
 }
 
+/** Home page for the current role. */
 function dashboard_path(): string
 {
     switch (current_role()) {
@@ -62,15 +62,14 @@ function dashboard_path(): string
     }
 }
 
-/* ---------- Reference codes and contact helpers ---------- */
 
-/** Customer-facing reference for an inquiry id: 7 -> "INQ-0007". Quotations use "QUO-0003". */
+/** Reference shown to customers, e.g. INQ-0007 or QUO-0003. */
 function ref_code(string $prefix, int $id): string
 {
     return sprintf('%s-%04d', $prefix, $id);
 }
 
-/** "INQ-0007", "inq 7" or "7" -> 7 (or null). */
+/** Read a reference such as "INQ-0007", "inq 7" or "7" and return the number. */
 function parse_ref(string $text, string $prefix = 'INQ'): ?int
 {
     if (preg_match('/^\s*(?:' . preg_quote($prefix, '/') . '[\s-]*)?(\d{1,9})\s*$/i', $text, $m)) {
@@ -79,7 +78,7 @@ function parse_ref(string $text, string $prefix = 'INQ'): ?int
     return null;
 }
 
-/** Only the digits of a phone number, with a Zambian local number (0977...) turned into 260977... for WhatsApp links. */
+/** Digits only; a local Zambian number (0977...) becomes 260977... for WhatsApp links. */
 function whatsapp_digits(?string $number): string
 {
     $d = preg_replace('/\D+/', '', (string) $number);
@@ -89,7 +88,7 @@ function whatsapp_digits(?string $number): string
     return $d;
 }
 
-/** Same number typed differently ("+260 977 123456" vs "0977123456") compares equal. */
+/** True when two phone numbers are the same even if typed differently. */
 function same_number(?string $a, ?string $b): bool
 {
     $x = whatsapp_digits($a);
@@ -97,13 +96,13 @@ function same_number(?string $a, ?string $b): bool
     return $x !== '' && $x === $y;
 }
 
-/** Friendly wording of an inquiry status for customers. */
+/** Customer-friendly wording for an inquiry status. */
 function inquiry_status_label(string $status): string
 {
     return ['pending' => 'Received', 'contacted' => 'In progress', 'closed' => 'Completed'][$status] ?? $status;
 }
 
-/** Quotation status as shown to people: a "sent" quotation past its date reads "Expired". */
+/** A quotation still marked "sent" after its valid-until date is treated as expired. */
 function quotation_state(array $q): string
 {
     if ($q['status'] === 'sent' && $q['valid_until'] < date('Y-m-d')) {
@@ -112,6 +111,7 @@ function quotation_state(array $q): string
     return $q['status'];
 }
 
+/** Coloured status label for a quotation. */
 function quotation_badge(string $state): string
 {
     $map = ['sent' => ['text-bg-primary', 'Awaiting your reply'], 'accepted' => ['text-bg-success', 'Accepted'],
@@ -120,8 +120,8 @@ function quotation_badge(string $state): string
     return '<span class="badge ' . $class . '">' . e($label) . '</span>';
 }
 
-/* ---------- CSRF protection for every form that changes data ---------- */
 
+/** Per-session token that proves a form was submitted from this site. */
 function csrf_token(): string
 {
     if (empty($_SESSION['csrf'])) {
@@ -130,11 +130,13 @@ function csrf_token(): string
     return $_SESSION['csrf'];
 }
 
+/** Hidden form field holding the CSRF token. */
 function csrf_field(): string
 {
     return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
 }
 
+/** Reject a POST request that does not carry the right CSRF token. */
 function csrf_check(): void
 {
     $sent = $_POST['csrf'] ?? '';
@@ -144,13 +146,14 @@ function csrf_check(): void
     }
 }
 
-/* ---------- One-time messages shown after a redirect ---------- */
 
+/** Store a one-time message to show on the next page. */
 function flash(string $message, string $type = 'success'): void
 {
     $_SESSION['flash'][] = [$type, $message];
 }
 
+/** Show and clear the stored one-time messages. */
 function render_flash(): void
 {
     foreach ($_SESSION['flash'] ?? [] as [$type, $message]) {
@@ -161,14 +164,14 @@ function render_flash(): void
     unset($_SESSION['flash']);
 }
 
-/** Read a non-negative whole number from a form value, or null if invalid. */
+/** Read a non-negative whole number from form input, or null if invalid. */
 function whole_number($value): ?int
 {
     $n = filter_var($value, FILTER_VALIDATE_INT);
     return ($n === false || $n < 0) ? null : $n;
 }
 
-/** Read a non-negative money amount from a form value, or null if invalid. */
+/** Read a non-negative amount from form input, or null if invalid. */
 function money_amount($value): ?float
 {
     if (!is_numeric($value) || (float) $value < 0) {
@@ -177,14 +180,10 @@ function money_amount($value): ?float
     return round((float) $value, 2);
 }
 
-/**
- * Product photos live in assets/pictures/. The database stores only the file name.
- * The name may be given with its extension ("MCB.jpg") or without ("MCB"): we look for the file either way.
- * Returns the public URL, or null when the product has no photo (the page then shows a placeholder).
- */
+/** URL of a product photo in assets/pictures, or null when it has none. The stored name may omit the extension. */
 function product_image_url(?string $file): ?string
 {
-    $file = basename(trim((string) $file));          // basename() blocks "../" tricks
+    $file = basename(trim((string) $file));
     if ($file === '') {
         return null;
     }
@@ -201,10 +200,7 @@ function product_image_url(?string $file): ?string
     return null;
 }
 
-/**
- * Save an uploaded product photo into assets/pictures/ and return the stored file name.
- * Returns null when no file was chosen. Throws RuntimeException with a friendly message when the file is not acceptable.
- */
+/** Validate and save an uploaded photo into assets/pictures. Returns the stored file name, or null if no file was chosen. */
 function save_uploaded_image(array $file, string $baseName): ?string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
@@ -216,7 +212,7 @@ function save_uploaded_image(array $file, string $baseName): ?string
     if ($file['size'] > 2 * 1024 * 1024) {
         throw new RuntimeException('The photo must be 2 MB or smaller.');
     }
-    $info = @getimagesize($file['tmp_name']);        // reads the real file contents, not just the name
+    $info = @getimagesize($file['tmp_name']);
     $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
     if (!$info || !isset($types[$info[2]])) {
         throw new RuntimeException('The photo must be a JPG, PNG or WebP image.');

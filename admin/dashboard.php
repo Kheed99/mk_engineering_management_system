@@ -1,4 +1,5 @@
 <?php
+// Admin dashboard: key figures and shortcuts.
 require __DIR__ . '/../includes/init.php';
 require_role(['admin']);
 

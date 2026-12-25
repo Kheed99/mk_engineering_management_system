@@ -1,4 +1,5 @@
 <?php
+// Optional customer registration.
 require __DIR__ . '/includes/init.php';
 
 if (current_role()) {
@@ -38,10 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        // The role is fixed to 'customer' here: this form can never create staff or admin accounts.
+        // The role is fixed to 'customer': this form can never create staff or admin accounts.
         $stmt = $pdo->prepare("INSERT INTO Users (name, username, password, role, email) VALUES (?, ?, ?, 'customer', ?)");
         $stmt->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), $email]);
 
+        // Log the new customer in straight away.
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $pdo->lastInsertId();
         $_SESSION['name']    = $name;

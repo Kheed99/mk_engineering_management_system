@@ -1,6 +1,7 @@
 <?php
+// Printable invoice. Staff can open any invoice; a customer only their own.
 require __DIR__ . '/../includes/init.php';
-require_role(['staff', 'admin', 'customer']);   // a customer may open only their own invoice (checked below)
+require_role(['staff', 'admin', 'customer']);
 $isStaff = in_array(current_role(), ['staff', 'admin'], true);
 
 $pageTitle = 'Invoice';
@@ -24,7 +25,7 @@ if (!$order) {
     redirect('staff/orders.php');
 }
 if (!$isStaff) {
-    // Customer: the order must come from a quotation on an inquiry made from THEIR account.
+    // A customer can only open an invoice that belongs to their own inquiry.
     $own = $pdo->prepare(
         "SELECT 1 FROM Orders o
          JOIN Quotations q ON o.quotation_id = q.quotation_id

@@ -1,4 +1,5 @@
 <?php
+// Admin: edit a product and replace its photo.
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 
@@ -39,7 +40,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Price, stock and reorder level must be valid numbers that are not negative.';
     } else {
         try {
-            // A new photo replaces the old one; no file chosen keeps the current photo.
             $image = save_uploaded_image($_FILES['image'] ?? [], $v['name']) ?? $product['image'];
             $stmt = $pdo->prepare(
                 "UPDATE Products SET name = ?, category = ?, unit_price = ?, quantity_in_stock = ?, reorder_level = ?, image = ?

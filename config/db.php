@@ -1,9 +1,9 @@
 <?php
-// Database connection (PDO). Defaults match a fresh XAMPP install.
+// Database connection (PDO). XAMPP defaults: user root, no password.
 $host     = "localhost";
 $dbname   = "mk_engineering_db";
 $username = "root";
-$password = ""; // XAMPP's default MySQL root user has no password
+$password = "";
 
 try {
     $pdo = new PDO(

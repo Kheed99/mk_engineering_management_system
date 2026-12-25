@@ -1,11 +1,11 @@
 <?php
+// Admin reports: revenue, best sellers, stock and inquiry statistics with charts.
 require __DIR__ . '/../includes/init.php';
-require_role(['admin']);   // revenue figures are admin-only
+require_role(['admin']);
 
 $pageTitle = 'Reports';
 $activeNav = 'reports';
 
-// 1. Revenue per month (last 12 months that have orders)
 $revenue = $pdo->query(
     "SELECT DATE_FORMAT(order_date, '%Y-%m') AS month, COUNT(*) AS orders, SUM(total_amount) AS revenue
      FROM Orders
@@ -14,7 +14,6 @@ $revenue = $pdo->query(
      LIMIT 12"
 )->fetchAll();
 
-// 2. Top-selling products (JOIN + GROUP BY)
 $topProducts = $pdo->query(
     "SELECT p.name, SUM(op.quantity) AS units_sold, SUM(op.quantity * op.unit_price) AS revenue
      FROM OrderProducts op
@@ -24,7 +23,6 @@ $topProducts = $pdo->query(
      LIMIT 5"
 )->fetchAll();
 
-// 3. Most-requested services
 $topServices = $pdo->query(
     "SELECT s.name, SUM(os.quantity) AS times_ordered, SUM(os.quantity * os.rate) AS revenue
      FROM OrderServices os
@@ -34,7 +32,6 @@ $topServices = $pdo->query(
      LIMIT 5"
 )->fetchAll();
 
-// 4. Low stock
 $lowStock = $pdo->query(
     "SELECT name, quantity_in_stock, reorder_level
      FROM Products
@@ -42,12 +39,10 @@ $lowStock = $pdo->query(
      ORDER BY quantity_in_stock ASC"
 )->fetchAll();
 
-// 5. Inquiries by status
 $inquiryStatus = $pdo->query(
     "SELECT status, COUNT(*) AS total FROM Inquiries GROUP BY status ORDER BY FIELD(status, 'pending', 'contacted', 'closed')"
 )->fetchAll();
 
-// Data for the charts (months are shown oldest to newest, left to right)
 $revenueAsc = array_reverse($revenue);
 $chartData = [
     'months'   => array_column($revenueAsc, 'month'),
@@ -176,12 +171,10 @@ include __DIR__ . '/../includes/header.php';
 </div>
 <script src="<?= e(vendor_url('chart.umd.js', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js')) ?>"></script>
 <script>
-// Charts use the same navy / orange palette as the rest of the system.
 var D = <?= json_encode($chartData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 var NAVY = '#1F4E79', ORANGE = '#E5793A', GREY = '#9aa5b1';
 
 if (typeof Chart === 'undefined') {
-    // Chart library could not load (no internet and no local copy): hide the chart boxes, tables below still work.
     document.querySelectorAll('.chart-box').forEach(function (box) {
         box.innerHTML = '<p class="text-muted mb-0">Charts need the Chart.js library. See the setup guide (offline mode).</p>';
     });

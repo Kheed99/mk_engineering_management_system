@@ -1,4 +1,5 @@
 <?php
+// Staff: create or revise the quotation for an inquiry.
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 
@@ -25,7 +26,6 @@ if ($quote && $quote['status'] === 'accepted') {
     redirect('quotation.php?id=' . (int) $quote['quotation_id']);
 }
 
-// Lines to show: the saved quotation if there is one, otherwise the items the customer asked for at catalogue prices.
 if ($quote) {
     $stmt = $pdo->prepare(
         "SELECT qi.product_id, qi.service_id, qi.quantity, qi.unit_price, COALESCE(p.name, s.name) AS name
@@ -53,7 +53,7 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $validDays = whole_number($_POST['valid_days'] ?? '');
-    $keys   = $_POST['line_key'] ?? [];     // "p-3" or "s-1": which catalogue item the line is for (fixed by the server)
+    $keys   = $_POST['line_key'] ?? [];
     $qtys   = $_POST['qty'] ?? [];
     $prices = $_POST['price'] ?? [];
 
@@ -70,14 +70,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 continue;
             }
             if ($qty === 0) {
-                continue;                   // quantity 0 removes the line from the quotation
+                continue;
             }
             if ($qty === null || $qty > 100000 || $price === null) {
                 throw new RuntimeException('Quantities and prices must be valid numbers that are not negative.');
             }
             $table = $m[1] === 'p' ? 'Products' : 'Services';
             $col   = $m[1] === 'p' ? 'product_id' : 'service_id';
-            $check = $pdo->prepare("SELECT 1 FROM $table WHERE $col = ?");          // fixed names, not user input
+            $check = $pdo->prepare("SELECT 1 FROM $table WHERE $col = ?");
             $check->execute([$m[2]]);
             if (!$check->fetchColumn()) {
                 throw new RuntimeException('One of the items no longer exists.');
@@ -89,10 +89,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('A quotation needs at least one line with a quantity of 1 or more.');
         }
 
+        // Save the quotation and its lines together.
         $pdo->beginTransaction();
         $validUntil = date('Y-m-d', strtotime('+' . $validDays . ' days'));
         if ($quote) {
-            // Revising: replace the lines, restart the validity period, and mark it as sent again.
             $pdo->prepare("DELETE FROM QuotationItems WHERE quotation_id = ?")->execute([$quote['quotation_id']]);
             $pdo->prepare("UPDATE Quotations SET quote_date = CURDATE(), valid_until = ?, total_amount = ?, status = 'sent', created_by = ?
                            WHERE quotation_id = ?")
@@ -108,7 +108,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         foreach ($clean as [$pid, $sid, $qty, $price]) {
             $ins->execute([$quoteId, $pid, $sid, $qty, $price]);
         }
-        // A quotation means we have responded to the customer.
         $pdo->prepare("UPDATE Inquiries SET status = 'contacted' WHERE inquiry_id = ? AND status = 'pending'")->execute([$inquiryId]);
         $pdo->commit();
 
@@ -119,7 +118,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->rollBack();
         }
         $error = $ex instanceof RuntimeException ? $ex->getMessage() : 'The quotation could not be saved. Please try again.';
-        // Show what staff typed, not the saved values
         foreach ($lines as $n => $l) {
             $lines[$n]['quantity']   = $qtys[$n] ?? $l['quantity'];
             $lines[$n]['unit_price'] = $prices[$n] ?? $l['unit_price'];

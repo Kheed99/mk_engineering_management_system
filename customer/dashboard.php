@@ -1,4 +1,5 @@
 <?php
+// Customer account page: own inquiries, quotations and invoices.
 require __DIR__ . '/../includes/init.php';
 require_role(['customer']);
 
@@ -6,7 +7,7 @@ $pageTitle = 'My Account';
 $activeNav = 'account';
 $userId = (int) $_SESSION['user_id'];
 
-// Only inquiries made while logged in to THIS account are shown (WHERE i.user_id = me).
+// Only inquiries made from this account (i.user_id) are shown.
 $stmt = $pdo->prepare(
     "SELECT i.inquiry_id, i.date_requested, i.status,
             q.quotation_id, q.status AS q_status, q.valid_until, q.total_amount,

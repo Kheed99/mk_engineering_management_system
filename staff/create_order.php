@@ -1,4 +1,5 @@
 <?php
+// Staff: record an order for products and/or services.
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 
@@ -8,10 +9,9 @@ $activeNav = 'new-order';
 $error = '';
 $clientId   = whole_number($_GET['client_id'] ?? '');
 $inquiryId  = whole_number($_GET['inquiry_id'] ?? '');
-$preProducts = [];   // [product_id => quantity] taken from an inquiry
+$preProducts = [];
 $preServices = [];
 
-// "Convert to order" from the inquiries page: pre-fill the customer and ALL the items they asked about.
 if ($inquiryId) {
     $stmt = $pdo->prepare("SELECT client_id FROM Inquiries WHERE inquiry_id = ?");
     $stmt->execute([$inquiryId]);
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('That customer does not exist.');
         }
 
-        // The order header and every line item are saved together, or not at all.
+        // The order, its items and the stock changes are saved together or not at all.
         $pdo->beginTransaction();
 
         $stmt = $pdo->prepare("INSERT INTO Orders (client_id, order_date, total_amount) VALUES (?, CURDATE(), 0)");
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pid === '' || !$qty) {
                 continue;
             }
-            // FOR UPDATE locks the row so two staff cannot sell the last item at the same moment.
+            // FOR UPDATE locks the row so two orders cannot sell the same last items.
             $stmt = $pdo->prepare("SELECT name, unit_price, quantity_in_stock FROM Products WHERE product_id = ? FOR UPDATE");
             $stmt->execute([$pid]);
             $product = $stmt->fetch();
@@ -114,7 +114,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("UPDATE Orders SET total_amount = ? WHERE order_id = ?");
         $stmt->execute([$total, $orderId]);
 
-        // If this order came from an inquiry, close that inquiry.
         if ($inquiryId) {
             $stmt = $pdo->prepare("UPDATE Inquiries SET status = 'closed' WHERE inquiry_id = ? AND client_id = ?");
             $stmt->execute([$inquiryId, $clientId]);
@@ -125,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
-            $pdo->rollBack();   // undo everything: no half-saved order, no stock changes
+            $pdo->rollBack();
         }
         $error = $e instanceof RuntimeException ? $e->getMessage() : 'The order could not be saved. Please try again.';
     }
@@ -160,7 +159,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 
     <?php
-    // Show every inquiry item, plus at least 3 product rows and 2 service rows so staff can add more.
     $productRows = [];
     foreach ($preProducts as $id => $q) { $productRows[] = [$id, $q]; }
     while (count($productRows) < 3) { $productRows[] = [0, '']; }

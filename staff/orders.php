@@ -1,4 +1,5 @@
 <?php
+// Staff: list of orders.
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 

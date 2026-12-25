@@ -1,6 +1,7 @@
 <?php
+// Admin: create a staff account. Only the admin can do this.
 require __DIR__ . '/../../includes/init.php';
-require_role(['admin']);   // staff can never create accounts
+require_role(['admin']);
 
 $pageTitle = 'Create Staff Account';
 $activeNav = 'staff';
@@ -41,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        // The role is fixed to 'staff' here: this form can only ever create staff accounts.
+        // The role is fixed to 'staff' so this form can only create staff accounts.
         $stmt = $pdo->prepare("INSERT INTO Users (name, username, password, role, email) VALUES (?, ?, ?, 'staff', ?)");
         $stmt->execute([
             $v['name'],

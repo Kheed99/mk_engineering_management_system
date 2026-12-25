@@ -1,4 +1,5 @@
 <?php
+// Admin: list of all products.
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 

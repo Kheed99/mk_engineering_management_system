@@ -1,6 +1,7 @@
 <?php
+// Admin: list of admin and staff accounts.
 require __DIR__ . '/../../includes/init.php';
-require_role(['admin']);   // only the admin can see or manage staff accounts
+require_role(['admin']);
 
 $pageTitle = 'Staff Accounts';
 $activeNav = 'staff';

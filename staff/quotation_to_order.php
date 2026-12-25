@@ -1,5 +1,5 @@
 <?php
-// Turns an ACCEPTED quotation into an order + invoice, using the quoted prices. POST only, staff/admin only.
+// Staff: turn an accepted quotation into an order and invoice (POST only).
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 
@@ -10,6 +10,7 @@ csrf_check();
 $quoteId = whole_number($_POST['quotation_id'] ?? '');
 
 try {
+    // All steps succeed together or are undone.
     $pdo->beginTransaction();
 
     $stmt = $pdo->prepare("SELECT * FROM Quotations WHERE quotation_id = ? FOR UPDATE");
@@ -21,11 +22,12 @@ try {
     if ($q['status'] !== 'accepted') {
         throw new RuntimeException('Only an accepted quotation can be converted to an order.');
     }
+    // A quotation can become only one order.
     $dup = $pdo->prepare("SELECT order_id FROM Orders WHERE quotation_id = ?");
     $dup->execute([$quoteId]);
     if ($existing = $dup->fetchColumn()) {
         $pdo->rollBack();
-        redirect('staff/order_invoice.php?id=' . (int) $existing);   // already converted: never create a second order
+        redirect('staff/order_invoice.php?id=' . (int) $existing);
     }
 
     $stmt = $pdo->prepare("SELECT * FROM QuotationItems WHERE quotation_id = ?");
@@ -42,7 +44,7 @@ try {
     $total = 0.0;
     foreach ($items as $it) {
         if ($it['product_id']) {
-            // Lock the product row so two staff cannot sell the last item at the same moment.
+            // Lock the product row while checking and reducing stock.
             $p = $pdo->prepare("SELECT name, quantity_in_stock FROM Products WHERE product_id = ? FOR UPDATE");
             $p->execute([$it['product_id']]);
             $product = $p->fetch();
@@ -72,7 +74,7 @@ try {
 
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {
-        $pdo->rollBack();   // undo everything: no half-saved order, no stock changes
+        $pdo->rollBack();
     }
     flash($e instanceof RuntimeException ? $e->getMessage() : 'The order could not be created. Please try again.', 'danger');
     redirect('quotation.php?id=' . $quoteId);

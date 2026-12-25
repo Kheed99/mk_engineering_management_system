@@ -1,4 +1,5 @@
 <?php
+// Lets a guest check an inquiry using its reference and the contact details given.
 require __DIR__ . '/includes/init.php';
 
 $pageTitle = 'Track an Inquiry';
@@ -7,7 +8,7 @@ $activeNav = 'track';
 $ref = $contact = '';
 $result = null;
 $error = '';
-$MAX_TRIES = 10;                       // simple brake against guessing reference numbers
+$MAX_TRIES = 10;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -27,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $stmt->execute([$id]);
             $row = $stmt->fetch();
-            // The reference alone is not enough: the email or number must match what the customer gave us.
+            // The reference alone is not enough: the email or number must match what the customer gave.
             if ($row && (
                 ($row['email'] && strcasecmp($row['email'], $contact) === 0)
                 || same_number($row['whatsapp'], $contact)

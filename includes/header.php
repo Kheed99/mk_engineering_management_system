@@ -1,6 +1,5 @@
 <?php
-// Shared page header + navigation. Set these before including it:
-//   $pageTitle  (string)   $activeNav (string)   $fullWidth (bool, optional)
+// Common page header and navigation, built according to the user role.
 $pageTitle = $pageTitle ?? APP_NAME;
 $activeNav = $activeNav ?? '';
 $role      = current_role();

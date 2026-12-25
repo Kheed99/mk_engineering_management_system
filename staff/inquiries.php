@@ -1,11 +1,11 @@
 <?php
+// Staff: inquiries from customers and their quotation status.
 require __DIR__ . '/../includes/init.php';
 require_role(['staff', 'admin']);
 
 $pageTitle = 'Inquiries';
 $activeNav = 'inquiries';
 
-// Update an inquiry's status
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $status = $_POST['status'] ?? '';
@@ -18,10 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $filter = $_GET['status'] ?? '';
-$sql = "SELECT i.inquiry_id, i.client_id, i.message, i.date_requested, i.status,
-               c.name AS client_name, c.phone, c.email
+$sql = "SELECT i.inquiry_id, i.client_id, i.user_id, i.message, i.date_requested, i.status,
+               c.name AS client_name, c.phone, c.whatsapp, c.email,
+               q.quotation_id, q.status AS q_status, q.valid_until, o.order_id
         FROM Inquiries i
-        JOIN Clients c ON i.client_id = c.client_id";
+        JOIN Clients c ON i.client_id = c.client_id
+        LEFT JOIN Quotations q ON q.inquiry_id = i.inquiry_id
+        LEFT JOIN Orders o ON o.quotation_id = q.quotation_id";
 $params = [];
 if (in_array($filter, ['pending', 'contacted', 'closed'], true)) {
     $sql .= " WHERE i.status = ?";
@@ -32,7 +35,6 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $inquiries = $stmt->fetchAll();
 
-// Items for the inquiries on this page, fetched in one query and grouped by inquiry_id.
 $itemsByInquiry = [];
 if ($inquiries) {
     $ids = array_column($inquiries, 'inquiry_id');
@@ -68,13 +70,19 @@ include __DIR__ . '/../includes/header.php';
     <div class="table-responsive">
         <table class="table table-striped mb-0">
             <thead>
-                <tr><th>Customer</th><th>Contact</th><th>Interested in</th><th>Message</th><th>Date</th><th>Status</th><th></th></tr>
+                <tr><th>Ref</th><th>Customer</th><th>Contact</th><th>Interested in</th><th>Message</th><th>Date</th><th>Status</th><th>Quotation</th></tr>
             </thead>
             <tbody>
             <?php foreach ($inquiries as $i): ?>
                 <tr>
-                    <td><?= e($i['client_name']) ?></td>
-                    <td><?= e($i['phone']) ?><?php if ($i['email']): ?><br><small class="text-muted"><?= e($i['email']) ?></small><?php endif; ?></td>
+                    <td class="text-nowrap fw-semibold"><?= e(ref_code('INQ', (int) $i['inquiry_id'])) ?></td>
+                    <td><?= e($i['client_name']) ?>
+                        <?php if ($i['user_id']): ?><br><span class="badge text-bg-info">Registered</span><?php endif; ?></td>
+                    <td class="small">
+                        <?php if ($i['email']): ?><div><?= e($i['email']) ?></div><?php endif; ?>
+                        <?php if ($i['whatsapp']): ?><div>WhatsApp: <?= e($i['whatsapp']) ?></div><?php endif; ?>
+                        <?php if ($i['phone']): ?><div>Phone: <?= e($i['phone']) ?></div><?php endif; ?>
+                    </td>
                     <td>
                         <?php foreach ($itemsByInquiry[$i['inquiry_id']] ?? [] as $it): ?>
                             <div><?= (int) $it['quantity'] ?> &times; <?= e($it['item_name']) ?> <small class="text-muted">(<?= e($it['item_type']) ?>)</small></div>
@@ -94,15 +102,22 @@ include __DIR__ . '/../includes/header.php';
                             <button class="btn btn-sm btn-outline-primary">Save</button>
                         </form>
                     </td>
-                    <td class="text-end text-nowrap">
-                        <?php if ($i['status'] !== 'closed'): ?>
+                    <td class="text-nowrap">
+                        <?php if (!$i['quotation_id']): ?>
                             <a class="btn btn-sm btn-primary"
-                               href="<?= e(url('staff/create_order.php?inquiry_id=' . (int) $i['inquiry_id'])) ?>">Convert to order</a>
+                               href="<?= e(url('staff/quotation_form.php?inquiry_id=' . (int) $i['inquiry_id'])) ?>">Create quotation</a>
+                        <?php else: ?>
+                            <?= quotation_badge(quotation_state(['status' => $i['q_status'], 'valid_until' => $i['valid_until']])) ?>
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="<?= e(url('quotation.php?id=' . (int) $i['quotation_id'])) ?>">Open</a>
+                            <?php if ($i['order_id']): ?>
+                                <a class="btn btn-sm btn-outline-primary" href="<?= e(url('staff/order_invoice.php?id=' . (int) $i['order_id'])) ?>">Invoice</a>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$inquiries): ?><tr><td colspan="7" class="text-muted">No inquiries found.</td></tr><?php endif; ?>
+            <?php if (!$inquiries): ?><tr><td colspan="8" class="text-muted">No inquiries found.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>

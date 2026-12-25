@@ -1,4 +1,5 @@
 <?php
+// Admin: edit a staff account.
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 

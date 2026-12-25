@@ -1,10 +1,10 @@
 <?php
+// Public catalogue of products and services.
 require __DIR__ . '/includes/init.php';
 
 $pageTitle = 'Products & Services';
 $activeNav = 'browse';
 
-// Public page: customers see names, prices and availability, but never exact stock counts.
 $products = $pdo->query(
     "SELECT product_id, name, category, unit_price, quantity_in_stock, image FROM Products ORDER BY category, name"
 )->fetchAll();
@@ -69,7 +69,6 @@ include __DIR__ . '/includes/header.php';
 </div>
 
 <script>
-// Simple live search: hide cards that do not match what was typed.
 document.getElementById('filter').addEventListener('input', function () {
     var q = this.value.trim().toLowerCase();
     document.querySelectorAll('.item').forEach(function (card) {

@@ -1,4 +1,5 @@
 <?php
+// Admin: add a product, with an optional photo.
 require __DIR__ . '/../../includes/init.php';
 require_role(['admin']);
 

@@ -1,4 +1,5 @@
 <?php
+// Public inquiry form. Guests and logged-in customers can list several products and services.
 require __DIR__ . '/includes/init.php';
 
 $pageTitle = 'Make an Inquiry';
@@ -7,7 +8,6 @@ $activeNav = 'inquiry';
 $errors = [];
 $name = $phone = $whatsapp = $email = $message = '';
 
-// A logged-in customer's name and email come from the account; everyone else is a guest.
 $isCustomer = current_role() === 'customer';
 $userId = null;
 if ($isCustomer) {
@@ -24,14 +24,13 @@ if ($isCustomer) {
             $whatsapp = (string) $c['whatsapp'];
         }
     } else {
-        $isCustomer = false;   // account no longer exists: treat as guest
+        $isCustomer = false;
         $userId = null;
     }
 }
-const MAX_ROWS = 10;      // most products (and most services) in one inquiry
+const MAX_ROWS = 10;
 const MAX_QTY  = 1000;
 
-// Rows shown in the form: [id, qty]. A link such as inquiry.php?item=p-3 pre-selects that product (or s-2 a service).
 $productRows = [];
 $serviceRows = [];
 if (preg_match('/^([ps])-(\d+)$/', $_GET['item'] ?? '', $m)) {
@@ -44,19 +43,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $message  = trim($_POST['message'] ?? '');
     $phone    = trim($_POST['phone'] ?? '');
     $whatsapp = trim($_POST['whatsapp'] ?? '');
-    if (!$isCustomer) {                       // customers cannot change the name/email of their account here
+    if (!$isCustomer) {
         $name  = trim($_POST['name'] ?? '');
         $email = trim($_POST['email'] ?? '');
     }
 
-    // Read the repeated fields: product_id[] / product_qty[] and service_id[] / service_qty[]
     $readRows = function (string $idKey, string $qtyKey): array {
         $ids  = is_array($_POST[$idKey] ?? null)  ? $_POST[$idKey]  : [];
         $qtys = is_array($_POST[$qtyKey] ?? null) ? $_POST[$qtyKey] : [];
         $rows = [];
         foreach ($ids as $i => $id) {
             if (!is_scalar($id) || $id === '') {
-                continue;                                   // an empty row is simply ignored
+                continue;
             }
             $qty = $qtys[$i] ?? 1;
             $rows[] = [(string) $id, is_scalar($qty) ? (string) $qty : '1'];
@@ -86,10 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Your message must be 500 characters or fewer.';
     }
 
-    // Validate every item: it must exist and have a sensible quantity. The same item twice is merged into one line.
+    // Check that each item exists and has a valid quantity; the same item chosen twice is merged.
     $validate = function (array $rows, string $table, string $idCol, string $label) use ($pdo, &$errors): array {
         $clean = [];
-        $check = $pdo->prepare("SELECT 1 FROM $table WHERE $idCol = ?");   // $table/$idCol are fixed strings, not user input
+        $check = $pdo->prepare("SELECT 1 FROM $table WHERE $idCol = ?");
         foreach ($rows as [$id, $qty]) {
             if (!ctype_digit($id)) {
                 $errors[] = "One of the selected {$label}s is not valid.";
@@ -121,20 +119,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
+            // The customer record, inquiry and items are saved together or not at all.
             $pdo->beginTransaction();
 
-            // Reuse an existing customer record if we already know this person (by email, then WhatsApp, then phone).
             $clientId = null;
             foreach ([['email', $email], ['whatsapp', $whatsapp], ['phone', $phone]] as [$col, $val]) {
                 if (!$clientId && $val !== '') {
-                    $find = $pdo->prepare("SELECT client_id FROM Clients WHERE $col = ?");   // $col is fixed above, not user input
+                    $find = $pdo->prepare("SELECT client_id FROM Clients WHERE $col = ?");
                     $find->execute([$val]);
                     $clientId = $find->fetchColumn() ?: null;
                 }
             }
 
             if ($clientId) {
-                // Fill in missing contact details, but never overwrite what is already stored.
                 $fill = $pdo->prepare(
                     "UPDATE Clients SET phone = IF(phone IS NULL OR phone = '', ?, phone),
                                         whatsapp = IF(whatsapp IS NULL OR whatsapp = '', ?, whatsapp),
@@ -150,12 +147,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $clientId = $pdo->lastInsertId();
             }
 
-            // One inquiry (header) ...
             $inq = $pdo->prepare("INSERT INTO Inquiries (client_id, user_id, message, date_requested) VALUES (?, ?, ?, CURDATE())");
             $inq->execute([$clientId, $userId, $message !== '' ? $message : null]);
             $inquiryId = (int) $pdo->lastInsertId();
 
-            // ... and one InquiryItems row for each product and each service.
             $item = $pdo->prepare("INSERT INTO InquiryItems (inquiry_id, product_id, service_id, quantity) VALUES (?, ?, ?, ?)");
             foreach ($cleanProducts as $pid => $qty) {
                 $item->execute([$inquiryId, $pid, null, $qty]);
@@ -165,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $pdo->commit();
-            $_SESSION['last_inquiry'] = $inquiryId;     // shown once on the thank-you page
+            $_SESSION['last_inquiry'] = $inquiryId;
             redirect('inquiry.php?sent=1');
         } catch (Throwable $ex) {
             if ($pdo->inTransaction()) {
@@ -219,7 +214,6 @@ include __DIR__ . '/includes/header.php';
             <form method="post" class="card card-body p-4" novalidate>
                 <?= csrf_field() ?>
                 <?php
-                // One block per kind of item. Each starts with one row (or the rows we are re-showing after an error).
                 $blocks = [
                     ['key' => 'product', 'title' => 'Products',  'list' => $products, 'rows' => $productRows, 'idCol' => 'product_id', 'none' => '-- Choose a product --',  'add' => '+ Add another product'],
                     ['key' => 'service', 'title' => 'Services',  'list' => $services, 'rows' => $serviceRows, 'idCol' => 'service_id', 'none' => '-- Choose a service --',  'add' => '+ Add another service'],
@@ -290,7 +284,6 @@ include __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if (!isset($_GET['sent'])): ?>
 <script>
-// "Add another" clones the hidden <template> row; the x button removes a row (the last row is just cleared).
 document.querySelectorAll('.item-group').forEach(function (group) {
     var rows = group.querySelector('.rows');
     var tpl = group.querySelector('.row-template');

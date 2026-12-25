@@ -1,5 +1,5 @@
 <?php
-// Shared quotation page: staff/admin see everything and the send buttons; a customer sees only their own quotation.
+// Quotation page, shared by staff and by the customer it belongs to.
 require __DIR__ . '/includes/init.php';
 require_role(['staff', 'admin', 'customer']);
 
@@ -20,7 +20,7 @@ $stmt = $pdo->prepare(
 $stmt->execute([$quoteId]);
 $q = $stmt->fetch();
 
-// A customer can only open a quotation that belongs to an inquiry made from their own account.
+// A customer may only open a quotation from an inquiry made on their own account.
 if (!$q || (!$isStaff && (int) $q['user_id'] !== (int) $_SESSION['user_id'])) {
     flash('Quotation not found.', 'danger');
     redirect($isStaff ? 'staff/inquiries.php' : 'customer/dashboard.php');
@@ -60,7 +60,6 @@ $items = $stmt->fetchAll();
 $qref = ref_code('QUO', (int) $q['quotation_id']);
 $iref = ref_code('INQ', (int) $q['inquiry_id']);
 
-// Ready-written message for the "Send" buttons (staff press Send themselves in WhatsApp or their email program).
 $lines = ["Hello {$q['client_name']},", '',
           "Here is your quotation {$qref} from MK Engineering (your inquiry {$iref}):", ''];
 foreach ($items as $it) {
@@ -71,6 +70,7 @@ $lines[] = 'Total: ' . money($q['total_amount']);
 $lines[] = 'Valid until: ' . $q['valid_until'];
 $lines[] = '';
 $lines[] = 'Reply to this message to accept, or tell us what you would like changed.';
+// Ready-made message for the WhatsApp and email buttons. Staff press Send themselves.
 $text = implode("\n", $lines);
 $waDigits = whatsapp_digits($q['whatsapp']);
 $waLink   = $waDigits !== '' ? 'https://wa.me/' . $waDigits . '?text=' . rawurlencode($text) : '';
