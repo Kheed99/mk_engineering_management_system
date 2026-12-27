@@ -180,28 +180,41 @@ function money_amount($value): ?float
     return round((float) $value, 2);
 }
 
-/** URL of a product photo in assets/pictures, or null when it has none. The stored name may omit the extension. */
-function product_image_url(?string $file): ?string
+/** URL of a photo in assets/pictures (or a sub-folder such as "services"), or null when there is none. The stored name may omit the extension. */
+function catalogue_image_url(?string $file, string $folder = ''): ?string
 {
     $file = basename(trim((string) $file));
     if ($file === '') {
         return null;
     }
-    $dir = __DIR__ . '/../assets/pictures/';
+    $sub = $folder === '' ? '' : trim($folder, '/') . '/';
+    $dir = __DIR__ . '/../assets/pictures/' . $sub;
     $candidates = [$file];
     foreach (['jpg', 'jpeg', 'png', 'webp', 'jfif', 'gif', 'avif'] as $ext) {
         $candidates[] = $file . '.' . $ext;
     }
     foreach ($candidates as $name) {
         if (is_file($dir . $name)) {
-            return url('assets/pictures/' . rawurlencode($name));
+            return url('assets/pictures/' . $sub . rawurlencode($name));
         }
     }
     return null;
 }
 
-/** Validate and save an uploaded photo into assets/pictures. Returns the stored file name, or null if no file was chosen. */
-function save_uploaded_image(array $file, string $baseName): ?string
+/** Product photo URL, or null when the product has none. */
+function product_image_url(?string $file): ?string
+{
+    return catalogue_image_url($file);
+}
+
+/** Service photo URL (assets/pictures/services), or null when the service has none. */
+function service_image_url(?string $file): ?string
+{
+    return catalogue_image_url($file, 'services');
+}
+
+/** Validate and save an uploaded photo into assets/pictures (or a sub-folder). Returns the stored file name, or null if no file was chosen. */
+function save_uploaded_image(array $file, string $baseName, string $folder = ''): ?string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
@@ -219,7 +232,7 @@ function save_uploaded_image(array $file, string $baseName): ?string
     }
     $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($baseName)), '-') ?: 'item';
     $name = $slug . '-' . bin2hex(random_bytes(3)) . '.' . $types[$info[2]];
-    $dir  = __DIR__ . '/../assets/pictures/';
+    $dir  = __DIR__ . '/../assets/pictures/' . ($folder === '' ? '' : trim($folder, '/') . '/');
     if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
         throw new RuntimeException('The pictures folder could not be created.');
     }
