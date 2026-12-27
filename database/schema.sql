@@ -58,7 +58,8 @@ CREATE TABLE Services (
     service_id  INT AUTO_INCREMENT PRIMARY KEY,
     name        VARCHAR(100)  NOT NULL,
     description VARCHAR(255),
-    rate        DECIMAL(10,2) NOT NULL
+    rate        DECIMAL(10,2) NOT NULL,
+    image       VARCHAR(150)  NULL            -- file name in assets/pictures/services/ (no path)
 );
 
 -- 5. Orders (header)
@@ -184,10 +185,15 @@ INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_lev
 ('ATS',                'Switchgear', 1450.00,  6,  2, 'ATS'),
 ('Contactor',          'Controls',    320.00, 25,  6, 'contactor');
 
-INSERT INTO Services (name, description, rate) VALUES
-('Panel Wiring Installation', 'Full wiring installation for a distribution panel', 500.00),
-('Fault Diagnosis',           'On-site electrical fault finding and diagnosis',     250.00),
-('Cable Termination',         'Termination and testing of power cables',            180.00);
+-- The 7 services that have photos in assets/pictures/services/ (rates are sample values)
+INSERT INTO Services (name, description, rate, image) VALUES
+('Panel Wiring Installation',        'Full wiring installation for a distribution panel',  500.00, 'panel wiring installation'),
+('Fault Diagnosis',                  'On-site electrical fault finding and diagnosis',      250.00, 'fault diagnosis'),
+('Cable Termination',                'Termination and testing of power cables',             180.00, 'cable termination'),
+('Automatic Gate Installation',      'Supply and installation of automatic gate motors',   1500.00, 'automatic gate installation'),
+('CCTV Installation',                'Camera, recorder and cabling installation',          1200.00, 'cctv installation'),
+('Residential & Commercial Wiring',  'Complete wiring for homes, shops and offices',        800.00, 'residential & commercial wiring'),
+('Solar Installation',               'Solar panel, inverter and battery installation',     2500.00, 'solar installation');
 
 -- One sample order: Mwansa Kunda buys 2 circuit breakers and 1 wiring installation (stock already reflects this)
 INSERT INTO Orders (client_id, order_date, total_amount) VALUES (1, CURDATE(), 670.00);
