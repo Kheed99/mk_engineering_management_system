@@ -37,7 +37,7 @@ stay guests. A customer sees only their own inquiries, quotations and invoices.
    (Already built an earlier version? Select `mk_engineering_db`, open the **SQL** tab and run
    `database/migrate_to_v2.sql` if you have the Day-1 database, then `database/migrate_to_v3.sql`
    for multi-item inquiries, then `database/migrate_to_v4.sql` for product photos, then `database/migrate_to_v5.sql` for customer accounts and
-   quotations. Your data is kept.)
+   quotations, then `database/migrate_to_v6.sql` for service photos. Your data is kept.)
 4. Open `http://localhost/mk_engineering/`.
 
 If you place the project in a different folder name, change `BASE_URL` in `config/config.php`.
@@ -76,6 +76,6 @@ staff/                               dashboard, orders, invoices, inquiries, cus
 includes/                            init (helpers), header, footer
 config/                              config.php (base URL), db.php (connection)
 assets/theme.css                     navy + orange theme
-assets/pictures/                     product photos (file names are stored in Products.image)
-database/                            schema.sql, migrate_to_v2.sql ... migrate_to_v5.sql
+assets/pictures/                     product photos; assets/pictures/services/ holds service photos
+database/                            schema.sql, migrate_to_v2.sql ... migrate_to_v6.sql
 ```
