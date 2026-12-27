@@ -18,10 +18,13 @@ include __DIR__ . '/../../includes/header.php';
 <div class="card"><div class="card-body">
     <div class="table-responsive">
         <table class="table table-striped mb-0">
-            <thead><tr><th>Name</th><th>Description</th><th class="text-end">Rate</th><th></th></tr></thead>
+            <thead><tr><th></th><th>Name</th><th>Description</th><th class="text-end">Rate</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($services as $s): ?>
                 <tr>
+                    <td style="width:60px;">
+                        <?php if ($img = service_image_url($s['image'])): ?><img src="<?= e($img) ?>" alt="" class="thumb"><?php endif; ?>
+                    </td>
                     <td><?= e($s['name']) ?></td>
                     <td><?= e($s['description']) ?></td>
                     <td class="text-end"><?= e(money($s['rate'])) ?></td>
@@ -36,7 +39,7 @@ include __DIR__ . '/../../includes/header.php';
                     </td>
                 </tr>
             <?php endforeach; ?>
-            <?php if (!$services): ?><tr><td colspan="4" class="text-muted">No services yet.</td></tr><?php endif; ?>
+            <?php if (!$services): ?><tr><td colspan="5" class="text-muted">No services yet.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
