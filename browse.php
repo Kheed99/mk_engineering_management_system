@@ -9,7 +9,7 @@ $products = $pdo->query(
     "SELECT product_id, name, category, unit_price, quantity_in_stock, image FROM Products ORDER BY category, name"
 )->fetchAll();
 $services = $pdo->query(
-    "SELECT service_id, name, description, rate FROM Services ORDER BY name"
+    "SELECT service_id, name, description, rate, image FROM Services ORDER BY name"
 )->fetchAll();
 
 include __DIR__ . '/includes/header.php';
@@ -55,6 +55,12 @@ include __DIR__ . '/includes/header.php';
     <?php foreach ($services as $s): ?>
         <div class="col-sm-6 col-lg-4 item" data-search="<?= e(strtolower($s['name'] . ' ' . $s['description'])) ?>">
             <div class="card item-card">
+                <?php $img = service_image_url($s['image']); ?>
+                <?php if ($img): ?>
+                    <img src="<?= e($img) ?>" alt="<?= e($s['name']) ?>" class="item-img" loading="lazy">
+                <?php else: ?>
+                    <div class="item-img placeholder">No photo yet</div>
+                <?php endif; ?>
                 <div class="card-body d-flex flex-column">
                     <h6 class="mb-1"><?= e($s['name']) ?></h6>
                     <p class="text-muted small"><?= e($s['description']) ?></p>
