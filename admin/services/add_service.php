@@ -7,12 +7,15 @@ $pageTitle = 'Add Service';
 $activeNav = 'services';
 
 $error = '';
-$v = ['name' => '', 'description' => '', 'rate' => ''];
+$v = ['name' => '', 'description' => '', 'rate' => '', 'unit' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     foreach ($v as $key => $_) {
         $v[$key] = trim($_POST[$key] ?? '');
+    }
+    if (!in_array($v['unit'], ['kW', 'm²'], true)) {
+        $v['unit'] = '';
     }
     $rate = money_amount($v['rate']);
 
@@ -23,8 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $image = save_uploaded_image($_FILES['image'] ?? [], $v['name'], 'services');
-            $stmt = $pdo->prepare("INSERT INTO Services (name, description, rate, image) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$v['name'], $v['description'], $rate, $image]);
+            $stmt = $pdo->prepare("INSERT INTO Services (name, description, rate, unit, image) VALUES (?, ?, ?, ?, ?)");
+            $stmt->execute([$v['name'], $v['description'], $rate, $v['unit'] ?: null, $image]);
             flash('Service added.');
             redirect('admin/services/list.php');
         } catch (RuntimeException $ex) {
@@ -44,8 +47,14 @@ include __DIR__ . '/../../includes/header.php';
         <input type="text" name="name" class="form-control" maxlength="100" value="<?= e($v['name']) ?>" required></div>
     <div class="mb-3"><label class="form-label">Description</label>
         <input type="text" name="description" class="form-control" maxlength="255" value="<?= e($v['description']) ?>"></div>
-    <div class="mb-3"><label class="form-label">Rate (K)</label>
+    <div class="mb-3"><label class="form-label">Rate (K per job, or per unit if priced per kW or m²)</label>
         <input type="number" step="0.01" min="0" name="rate" class="form-control" value="<?= e($v['rate']) ?>" required></div>
+    <div class="mb-3"><label class="form-label">Priced</label>
+        <select name="unit" class="form-select">
+            <option value="">Per job (fixed price)</option>
+            <option value="kW" <?= $v['unit'] === 'kW' ? 'selected' : '' ?>>Per kW (customer enters the inverter size)</option>
+            <option value="m²" <?= $v['unit'] === 'm²' ? 'selected' : '' ?>>Per m² (customer enters the building area)</option>
+        </select></div>
     <div class="mb-3"><label class="form-label">Photo (optional)</label>
         <input type="file" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
         <div class="form-text">JPG, PNG or WebP, up to 2 MB.</div></div>
