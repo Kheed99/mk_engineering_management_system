@@ -180,6 +180,43 @@ function money_amount($value): ?float
     return round((float) $value, 2);
 }
 
+/** Read a positive amount with up to 2 decimals (for kW or m²), or null if invalid. */
+function decimal_qty($value, float $max = 100000): ?float
+{
+    $value = trim((string) $value);
+    if (!preg_match('/^\d{1,6}(\.\d{1,2})?$/', $value)) {
+        return null;
+    }
+    $n = (float) $value;
+    return ($n > 0 && $n <= $max) ? $n : null;
+}
+
+/** Quantity without useless zeros: 5.00 -> "5", 5.50 -> "5.5". */
+function qty_text($qty): string
+{
+    return rtrim(rtrim(number_format((float) $qty, 2, '.', ''), '0'), '.');
+}
+
+/** Quantity with its unit when the service has one: "5.5 kW", or just "2". */
+function qty_with_unit($qty, ?string $unit): string
+{
+    return qty_text($qty) . ($unit ? ' ' . $unit : '');
+}
+
+/** What the customer is asked to enter for a unit: kW -> "Inverter size", m² -> "Building area". */
+function unit_hint(?string $unit): string
+{
+    return ['kW' => 'Inverter size', 'm²' => 'Building area'][(string) $unit] ?? 'Quantity';
+}
+
+/** Price shown for a service: "K1,200 per kW" for unit services, "From K500" for fixed-price jobs. */
+function rate_text(array $service): string
+{
+    return empty($service['unit'])
+        ? 'From ' . money($service['rate'])
+        : money($service['rate']) . ' per ' . $service['unit'];
+}
+
 /** URL of a photo in assets/pictures (or a sub-folder such as "services"), or null when there is none. The stored name may omit the extension. */
 function catalogue_image_url(?string $file, string $folder = ''): ?string
 {
