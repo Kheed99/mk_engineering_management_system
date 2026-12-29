@@ -24,7 +24,7 @@ $topProducts = $pdo->query(
 )->fetchAll();
 
 $topServices = $pdo->query(
-    "SELECT s.name, SUM(os.quantity) AS times_ordered, SUM(os.quantity * os.rate) AS revenue
+    "SELECT s.name, COUNT(*) AS times_ordered, SUM(os.quantity * os.rate) AS revenue
      FROM OrderServices os
      JOIN Services s ON os.service_id = s.service_id
      GROUP BY s.service_id, s.name
