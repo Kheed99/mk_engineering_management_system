@@ -23,7 +23,7 @@ if ($inquiryId) {
             if ($it['product_id'] !== null) {
                 $preProducts[(int) $it['product_id']] = (int) $it['quantity'];
             } else {
-                $preServices[(int) $it['service_id']] = (int) $it['quantity'];
+                $preServices[(int) $it['service_id']] = (float) $it['quantity'];
             }
         }
     } else {
@@ -89,21 +89,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         foreach ($serviceIds as $i => $sid) {
-            $qty = whole_number($serviceQtys[$i] ?? '');
-            if ($sid === '' || !$qty) {
+            $raw = trim((string) ($serviceQtys[$i] ?? ''));
+            if ($sid === '' || $raw === '' || (is_numeric($raw) && (float) $raw === 0.0)) {
                 continue;
             }
-            $stmt = $pdo->prepare("SELECT rate FROM Services WHERE service_id = ?");
+            $stmt = $pdo->prepare("SELECT rate, unit FROM Services WHERE service_id = ?");
             $stmt->execute([$sid]);
             $service = $stmt->fetch();
             if (!$service) {
                 throw new RuntimeException('One of the selected services no longer exists.');
             }
+            // Per kW / m² services take a decimal size; other services a whole number.
+            $qty = $service['unit'] ? decimal_qty($raw) : whole_number($raw);
+            if (!$qty) {
+                throw new RuntimeException('Enter a valid quantity for each service (whole numbers, or a size above 0 for kW and m² services).');
+            }
 
             $stmt = $pdo->prepare("INSERT INTO OrderServices (order_id, service_id, quantity, rate) VALUES (?, ?, ?, ?)");
             $stmt->execute([$orderId, $sid, $qty, $service['rate']]);
 
-            $total += $qty * $service['rate'];
+            $total += round($qty * $service['rate'], 2);
             $items++;
         }
 
@@ -132,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $clients  = $pdo->query("SELECT client_id, name, phone FROM Clients ORDER BY name")->fetchAll();
 $products = $pdo->query("SELECT product_id, name, unit_price, quantity_in_stock FROM Products ORDER BY name")->fetchAll();
-$services = $pdo->query("SELECT service_id, name, rate FROM Services ORDER BY name")->fetchAll();
+$services = $pdo->query("SELECT service_id, name, rate, unit FROM Services ORDER BY name")->fetchAll();
 
 include __DIR__ . '/../includes/header.php';
 ?>
@@ -193,13 +198,13 @@ include __DIR__ . '/../includes/header.php';
                     <option value="">-- none --</option>
                     <?php foreach ($services as $s): ?>
                         <option value="<?= (int) $s['service_id'] ?>" <?= (int) $selId === (int) $s['service_id'] ? 'selected' : '' ?>>
-                            <?= e($s['name']) ?> (<?= e(money($s['rate'])) ?>)
+                            <?= e($s['name']) ?> (<?= e(rate_text($s)) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-2">
-                <input type="number" name="service_qty[]" class="form-control" placeholder="Qty" min="1" value="<?= e($qty) ?>">
+                <input type="number" name="service_qty[]" class="form-control" placeholder="Qty or size" min="0.01" step="0.01" value="<?= e($qty === '' ? '' : qty_text($qty)) ?>">
             </div>
         </div>
     <?php endforeach; ?>
