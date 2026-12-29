@@ -48,7 +48,7 @@ $stmt->execute([$orderId]);
 $orderProducts = $stmt->fetchAll();
 
 $stmt = $pdo->prepare(
-    "SELECT s.name, os.quantity, os.rate
+    "SELECT s.name, s.unit, os.quantity, os.rate
      FROM OrderServices os JOIN Services s ON os.service_id = s.service_id
      WHERE os.order_id = ?"
 );
@@ -81,7 +81,7 @@ include __DIR__ . '/../includes/header.php';
                     <td class="text-end"><?= e(money($op['quantity'] * $op['unit_price'])) ?></td></tr>
             <?php endforeach; ?>
             <?php foreach ($orderServices as $os): ?>
-                <tr><td><?= e($os['name']) ?></td><td>Service</td><td class="text-end"><?= (int) $os['quantity'] ?></td>
+                <tr><td><?= e($os['name']) ?></td><td>Service</td><td class="text-end"><?= e(qty_with_unit($os['quantity'], $os['unit'])) ?></td>
                     <td class="text-end"><?= e(money($os['rate'])) ?></td>
                     <td class="text-end"><?= e(money($os['quantity'] * $os['rate'])) ?></td></tr>
             <?php endforeach; ?>
