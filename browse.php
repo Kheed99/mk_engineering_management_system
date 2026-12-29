@@ -9,7 +9,7 @@ $products = $pdo->query(
     "SELECT product_id, name, category, unit_price, quantity_in_stock, image FROM Products ORDER BY category, name"
 )->fetchAll();
 $services = $pdo->query(
-    "SELECT service_id, name, description, rate, image FROM Services ORDER BY name"
+    "SELECT service_id, name, description, rate, unit, image FROM Services ORDER BY name"
 )->fetchAll();
 
 include __DIR__ . '/includes/header.php';
@@ -64,7 +64,7 @@ include __DIR__ . '/includes/header.php';
                 <div class="card-body d-flex flex-column">
                     <h6 class="mb-1"><?= e($s['name']) ?></h6>
                     <p class="text-muted small"><?= e($s['description']) ?></p>
-                    <div class="item-price mb-3">From <?= e(money($s['rate'])) ?></div>
+                    <div class="item-price mb-3"><?= e(rate_text($s)) ?></div>
                     <a href="<?= e(url('inquiry.php?item=s-' . (int) $s['service_id'])) ?>"
                        class="btn btn-sm btn-primary mt-auto">Make an inquiry</a>
                 </div>
