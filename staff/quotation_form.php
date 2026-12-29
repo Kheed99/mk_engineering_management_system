@@ -28,7 +28,7 @@ if ($quote && $quote['status'] === 'accepted') {
 
 if ($quote) {
     $stmt = $pdo->prepare(
-        "SELECT qi.product_id, qi.service_id, qi.quantity, qi.unit_price, COALESCE(p.name, s.name) AS name
+        "SELECT qi.product_id, qi.service_id, qi.quantity, qi.unit_price, s.unit, COALESCE(p.name, s.name) AS name
          FROM QuotationItems qi
          LEFT JOIN Products p ON qi.product_id = p.product_id
          LEFT JOIN Services s ON qi.service_id = s.service_id
@@ -37,7 +37,7 @@ if ($quote) {
     $stmt->execute([$quote['quotation_id']]);
 } else {
     $stmt = $pdo->prepare(
-        "SELECT ii.product_id, ii.service_id, ii.quantity,
+        "SELECT ii.product_id, ii.service_id, ii.quantity, s.unit,
                 COALESCE(p.unit_price, s.rate) AS unit_price, COALESCE(p.name, s.name) AS name
          FROM InquiryItems ii
          LEFT JOIN Products p ON ii.product_id = p.product_id
@@ -64,16 +64,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $clean = [];
         $total = 0.0;
         foreach ($keys as $n => $key) {
-            $qty   = whole_number($qtys[$n] ?? '');
             $price = money_amount($prices[$n] ?? '');
             if (!preg_match('/^([ps])-(\d+)$/', (string) $key, $m)) {
                 continue;
+            }
+            // A service priced per kW or m² takes a decimal size; everything else a whole number.
+            $unit = null;
+            if ($m[1] === 's') {
+                $u = $pdo->prepare("SELECT unit FROM Services WHERE service_id = ?");
+                $u->execute([$m[2]]);
+                $unit = $u->fetchColumn() ?: null;
+            }
+            $raw = trim((string) ($qtys[$n] ?? ''));
+            if ($unit && (float) $raw === 0.0 && is_numeric($raw)) {
+                $qty = 0;
+            } else {
+                $qty = $unit ? decimal_qty($raw) : whole_number($raw);
             }
             if ($qty === 0) {
                 continue;
             }
             if ($qty === null || $qty > 100000 || $price === null) {
-                throw new RuntimeException('Quantities and prices must be valid numbers that are not negative.');
+                throw new RuntimeException('Quantities and prices must be valid numbers that are not negative. Whole numbers are needed except for kW and m² services.');
             }
             $table = $m[1] === 'p' ? 'Products' : 'Services';
             $col   = $m[1] === 'p' ? 'product_id' : 'service_id';
@@ -83,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('One of the items no longer exists.');
             }
             $clean[] = [$m[1] === 'p' ? (int) $m[2] : null, $m[1] === 's' ? (int) $m[2] : null, $qty, $price];
-            $total += $qty * $price;
+            $total += round($qty * $price, 2);
         }
         if (!$clean) {
             throw new RuntimeException('A quotation needs at least one line with a quantity of 1 or more.');
@@ -144,16 +156,16 @@ include __DIR__ . '/../includes/header.php';
 <form method="post" class="card card-body p-4">
     <?= csrf_field() ?>
     <input type="hidden" name="inquiry_id" value="<?= (int) $inq['inquiry_id'] ?>">
-    <p class="text-muted small">Prices start at the catalogue price. Change a price to give a discount, or set the quantity to 0 to remove a line.</p>
+    <p class="text-muted small">Prices start at the catalogue price. Change a price to give a discount, or set the quantity to 0 to remove a line. For kW and m² services the quantity is the size entered by the customer.</p>
     <div class="table-responsive">
         <table class="table align-middle">
-            <thead><tr><th>Item</th><th>Type</th><th style="width:110px;">Qty</th><th style="width:150px;">Unit price (K)</th></tr></thead>
+            <thead><tr><th>Item</th><th>Type</th><th style="width:170px;">Qty / size</th><th style="width:150px;">Unit price (K)</th></tr></thead>
             <tbody>
             <?php foreach ($lines as $l): $key = $l['product_id'] ? 'p-' . $l['product_id'] : 's-' . $l['service_id']; ?>
                 <tr>
                     <td><?= e($l['name']) ?><input type="hidden" name="line_key[]" value="<?= e($key) ?>"></td>
-                    <td><?= $l['product_id'] ? 'Product' : 'Service' ?></td>
-                    <td><input type="number" name="qty[]" class="form-control" min="0" value="<?= e($l['quantity']) ?>"></td>
+                    <td><?= $l['product_id'] ? 'Product' : 'Service' ?><?= !empty($l['unit']) ? ' <span class="text-muted small">(per ' . e($l['unit']) . ')</span>' : '' ?></td>
+                    <td><div class="input-group"><input type="number" name="qty[]" class="form-control" min="0" step="<?= !empty($l['unit']) ? '0.01' : '1' ?>" value="<?= e(qty_text($l['quantity'])) ?>"><?php if (!empty($l['unit'])): ?><span class="input-group-text"><?= e($l['unit']) ?></span><?php endif; ?></div></td>
                     <td><input type="number" name="price[]" class="form-control" min="0" step="0.01" value="<?= e($l['unit_price']) ?>"></td>
                 </tr>
             <?php endforeach; ?>
