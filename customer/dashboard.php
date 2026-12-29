@@ -26,7 +26,7 @@ if ($inquiries) {
     $ids = array_column($inquiries, 'inquiry_id');
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $itemStmt = $pdo->prepare(
-        "SELECT ii.inquiry_id, ii.quantity, COALESCE(p.name, s.name) AS item_name
+        "SELECT ii.inquiry_id, ii.quantity, s.unit, COALESCE(p.name, s.name) AS item_name
          FROM InquiryItems ii
          LEFT JOIN Products p ON ii.product_id = p.product_id
          LEFT JOIN Services s ON ii.service_id = s.service_id
@@ -57,7 +57,7 @@ include __DIR__ . '/../includes/header.php';
                     <td class="text-nowrap"><?= e($i['date_requested']) ?></td>
                     <td>
                         <?php foreach ($itemsByInquiry[$i['inquiry_id']] ?? [] as $it): ?>
-                            <div><?= (int) $it['quantity'] ?> &times; <?= e($it['item_name']) ?></div>
+                            <div><?= e(qty_with_unit($it['quantity'], $it['unit'])) ?> &times; <?= e($it['item_name']) ?></div>
                         <?php endforeach; ?>
                     </td>
                     <td><?= e(inquiry_status_label($i['status'])) ?></td>
