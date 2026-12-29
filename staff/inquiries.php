@@ -40,7 +40,7 @@ if ($inquiries) {
     $ids = array_column($inquiries, 'inquiry_id');
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $itemStmt = $pdo->prepare(
-        "SELECT ii.inquiry_id, ii.quantity,
+        "SELECT ii.inquiry_id, ii.quantity, s.unit,
                 COALESCE(p.name, s.name) AS item_name,
                 IF(ii.product_id IS NOT NULL, 'Product', 'Service') AS item_type
          FROM InquiryItems ii
@@ -85,7 +85,7 @@ include __DIR__ . '/../includes/header.php';
                     </td>
                     <td>
                         <?php foreach ($itemsByInquiry[$i['inquiry_id']] ?? [] as $it): ?>
-                            <div><?= (int) $it['quantity'] ?> &times; <?= e($it['item_name']) ?> <small class="text-muted">(<?= e($it['item_type']) ?>)</small></div>
+                            <div><?= e(qty_with_unit($it['quantity'], $it['unit'])) ?> &times; <?= e($it['item_name']) ?> <small class="text-muted">(<?= e($it['item_type']) ?>)</small></div>
                         <?php endforeach; ?>
                     </td>
                     <td class="small"><?= e($i['message']) ?></td>
