@@ -16,6 +16,12 @@ Systems course project.
 Only the admin can create staff accounts. Customers can register themselves (the role is fixed to `customer`) or
 stay guests. A customer sees only their own inquiries, quotations and invoices.
 
+## Per-unit service prices
+
+Solar Installation is priced at K1,200 per kW of inverter size and Residential & Commercial Wiring at K20 per m² of
+building area. On the inquiry form the customer enters the size and sees an estimate. The quotation and invoice
+multiply the size by the rate. The admin can set any service to "per job", "per kW" or "per m²" under Admin > Services.
+
 ## How an inquiry becomes an invoice
 
 1. Customer sends an **inquiry** (guest or registered).
@@ -37,7 +43,7 @@ stay guests. A customer sees only their own inquiries, quotations and invoices.
    (Already built an earlier version? Select `mk_engineering_db`, open the **SQL** tab and run
    `database/migrate_to_v2.sql` if you have the Day-1 database, then `database/migrate_to_v3.sql`
    for multi-item inquiries, then `database/migrate_to_v4.sql` for product photos, then `database/migrate_to_v5.sql` for customer accounts and
-   quotations, then `database/migrate_to_v6.sql` for service photos. Your data is kept.)
+   quotations, then `database/migrate_to_v6.sql` for service photos, then `database/migrate_to_v7.sql` for per-unit service prices. Your data is kept.)
 4. Open `http://localhost/mk_engineering/`.
 
 If you place the project in a different folder name, change `BASE_URL` in `config/config.php`.
@@ -77,5 +83,5 @@ includes/                            init (helpers), header, footer
 config/                              config.php (base URL), db.php (connection)
 assets/theme.css                     navy + orange theme
 assets/pictures/                     product photos; assets/pictures/services/ holds service photos
-database/                            schema.sql, migrate_to_v2.sql ... migrate_to_v6.sql
+database/                            schema.sql, migrate_to_v2.sql ... migrate_to_v7.sql
 ```
