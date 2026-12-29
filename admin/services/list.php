@@ -27,7 +27,7 @@ include __DIR__ . '/../../includes/header.php';
                     </td>
                     <td><?= e($s['name']) ?></td>
                     <td><?= e($s['description']) ?></td>
-                    <td class="text-end"><?= e(money($s['rate'])) ?></td>
+                    <td class="text-end"><?= e(empty($s['unit']) ? money($s['rate']) : money($s['rate']) . ' / ' . $s['unit']) ?></td>
                     <td class="text-end text-nowrap">
                         <a href="edit_service.php?id=<?= (int) $s['service_id'] ?>" class="btn btn-sm btn-outline-primary">Edit</a>
                         <form method="post" action="delete_service.php" class="d-inline"
