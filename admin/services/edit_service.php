@@ -16,12 +16,15 @@ if (!$service) {
 }
 
 $error = '';
-$v = ['name' => $service['name'], 'description' => $service['description'], 'rate' => $service['rate']];
+$v = ['name' => $service['name'], 'description' => $service['description'], 'rate' => $service['rate'], 'unit' => (string) $service['unit']];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     foreach ($v as $key => $_) {
         $v[$key] = trim($_POST[$key] ?? '');
+    }
+    if (!in_array($v['unit'], ['kW', 'm²'], true)) {
+        $v['unit'] = '';
     }
     $rate = money_amount($v['rate']);
 
@@ -32,8 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $image = save_uploaded_image($_FILES['image'] ?? [], $v['name'], 'services') ?? $service['image'];
-            $stmt = $pdo->prepare("UPDATE Services SET name = ?, description = ?, rate = ?, image = ? WHERE service_id = ?");
-            $stmt->execute([$v['name'], $v['description'], $rate, $image, $id]);
+            $stmt = $pdo->prepare("UPDATE Services SET name = ?, description = ?, rate = ?, unit = ?, image = ? WHERE service_id = ?");
+            $stmt->execute([$v['name'], $v['description'], $rate, $v['unit'] ?: null, $image, $id]);
             flash('Service updated.');
             redirect('admin/services/list.php');
         } catch (RuntimeException $ex) {
@@ -53,8 +56,14 @@ include __DIR__ . '/../../includes/header.php';
         <input type="text" name="name" class="form-control" maxlength="100" value="<?= e($v['name']) ?>" required></div>
     <div class="mb-3"><label class="form-label">Description</label>
         <input type="text" name="description" class="form-control" maxlength="255" value="<?= e($v['description']) ?>"></div>
-    <div class="mb-3"><label class="form-label">Rate (K)</label>
+    <div class="mb-3"><label class="form-label">Rate (K per job, or per unit if priced per kW or m²)</label>
         <input type="number" step="0.01" min="0" name="rate" class="form-control" value="<?= e($v['rate']) ?>" required></div>
+    <div class="mb-3"><label class="form-label">Priced</label>
+        <select name="unit" class="form-select">
+            <option value="">Per job (fixed price)</option>
+            <option value="kW" <?= $v['unit'] === 'kW' ? 'selected' : '' ?>>Per kW (customer enters the inverter size)</option>
+            <option value="m²" <?= $v['unit'] === 'm²' ? 'selected' : '' ?>>Per m² (customer enters the building area)</option>
+        </select></div>
     <div class="mb-3"><label class="form-label">Photo</label>
         <?php if ($cur = service_image_url($service['image'])): ?>
             <div class="mb-2"><img src="<?= e($cur) ?>" alt="" class="thumb" style="width:80px;height:80px;"> <span class="text-muted small ms-2">Current photo</span></div>
