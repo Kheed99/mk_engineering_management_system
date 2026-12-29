@@ -85,24 +85,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Check that each item exists and has a valid quantity; the same item chosen twice is merged.
+    // Services priced per unit (kW, m²) take a decimal size; everything else takes a whole number.
     $validate = function (array $rows, string $table, string $idCol, string $label) use ($pdo, &$errors): array {
         $clean = [];
-        $check = $pdo->prepare("SELECT 1 FROM $table WHERE $idCol = ?");
+        $isService = $table === 'Services';
+        $check = $pdo->prepare($isService ? "SELECT unit FROM Services WHERE service_id = ?" : "SELECT 1 FROM $table WHERE $idCol = ?");
         foreach ($rows as [$id, $qty]) {
             if (!ctype_digit($id)) {
                 $errors[] = "One of the selected {$label}s is not valid.";
                 continue;
             }
-            if (!ctype_digit($qty) || (int) $qty < 1 || (int) $qty > MAX_QTY) {
-                $errors[] = 'Quantities must be whole numbers from 1 to ' . MAX_QTY . '.';
-                continue;
-            }
             $check->execute([$id]);
-            if (!$check->fetchColumn()) {
+            $found = $check->fetch(PDO::FETCH_NUM);
+            if (!$found) {
                 $errors[] = "One of the selected {$label}s no longer exists.";
                 continue;
             }
-            $clean[(int) $id] = ($clean[(int) $id] ?? 0) + (int) $qty;
+            $unit = $isService ? $found[0] : null;
+            if ($unit) {
+                $amount = decimal_qty($qty);
+                if ($amount === null) {
+                    $errors[] = 'Enter a valid ' . strtolower(unit_hint($unit)) . ' in ' . $unit . ' (a number above 0, up to 2 decimals).';
+                    continue;
+                }
+            } else {
+                if (!ctype_digit($qty) || (int) $qty < 1 || (int) $qty > MAX_QTY) {
+                    $errors[] = 'Quantities must be whole numbers from 1 to ' . MAX_QTY . '.';
+                    continue;
+                }
+                $amount = (int) $qty;
+            }
+            $clean[(int) $id] = round(($clean[(int) $id] ?? 0) + $amount, 2);
         }
         return $clean;
     };
@@ -172,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $products = $pdo->query("SELECT product_id, name FROM Products ORDER BY name")->fetchAll();
-$services = $pdo->query("SELECT service_id, name FROM Services ORDER BY name")->fetchAll();
+$services = $pdo->query("SELECT service_id, name, unit, rate FROM Services ORDER BY name")->fetchAll();
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -221,27 +234,37 @@ include __DIR__ . '/includes/header.php';
                 foreach ($blocks as $blk):
                     $rows = $blk['rows'] ?: [['', 1]];
                     $renderRow = function (string $selId, string $qty) use ($blk) { ?>
-                        <div class="row g-2 mb-2 item-row">
-                            <div class="col-8 col-md-9">
-                                <select name="<?= $blk['key'] ?>_id[]" class="form-select" aria-label="<?= e($blk['title']) ?>">
-                                    <option value=""><?= e($blk['none']) ?></option>
-                                    <?php foreach ($blk['list'] as $opt): ?>
-                                        <option value="<?= (int) $opt[$blk['idCol']] ?>" <?= $selId === (string) $opt[$blk['idCol']] ? 'selected' : '' ?>><?= e($opt['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
+                        <div class="item-row mb-3">
+                            <div class="row g-2">
+                                <div class="col-12 col-md-6">
+                                    <select name="<?= $blk['key'] ?>_id[]" class="form-select" aria-label="<?= e($blk['title']) ?>">
+                                        <option value=""><?= e($blk['none']) ?></option>
+                                        <?php foreach ($blk['list'] as $opt): ?>
+                                            <option value="<?= (int) $opt[$blk['idCol']] ?>"
+                                                <?php if ($blk['key'] === 'service'): ?>
+                                                    data-unit="<?= e((string) $opt['unit']) ?>" data-hint="<?= e(unit_hint($opt['unit'])) ?>" data-rate="<?= e($opt['rate']) ?>"
+                                                <?php endif; ?>
+                                                <?= $selId === (string) $opt[$blk['idCol']] ? 'selected' : '' ?>><?= e($opt['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-8 col-md-5">
+                                    <div class="input-group">
+                                        <input type="number" name="<?= $blk['key'] ?>_qty[]" class="form-control qty-input" min="1" max="1000" step="1"
+                                               value="<?= e($qty) ?>" aria-label="Quantity">
+                                        <span class="input-group-text unit-label d-none"></span>
+                                    </div>
+                                </div>
+                                <div class="col-4 col-md-1">
+                                    <button type="button" class="btn btn-outline-secondary w-100 remove-row" title="Remove" aria-label="Remove this row">&times;</button>
+                                </div>
                             </div>
-                            <div class="col-2">
-                                <input type="number" name="<?= $blk['key'] ?>_qty[]" class="form-control" min="1" max="1000"
-                                       value="<?= e($qty) ?>" aria-label="Quantity">
-                            </div>
-                            <div class="col-2 col-md-1">
-                                <button type="button" class="btn btn-outline-secondary w-100 remove-row" title="Remove" aria-label="Remove this row">&times;</button>
-                            </div>
+                            <div class="small text-muted row-note mt-1"></div>
                         </div>
                     <?php }; ?>
                     <fieldset class="mb-4 item-group" data-key="<?= $blk['key'] ?>">
                         <legend class="form-label fs-6 mb-1"><?= e($blk['title']) ?> <span class="text-muted fw-normal">(optional, add as many as you need)</span></legend>
-                        <div class="row g-2 small text-muted mb-1"><div class="col-8 col-md-9">Item</div><div class="col-4 col-md-3">Quantity</div></div>
+                        <div class="row g-2 small text-muted mb-1 d-none d-md-flex"><div class="col-md-6">Item</div><div class="col-md-5">Quantity (or size, for solar and wiring)</div></div>
                         <div class="rows">
                             <?php foreach ($rows as [$selId, $qty]) { $renderRow((string) $selId, (string) $qty); } ?>
                         </div>
@@ -284,11 +307,62 @@ include __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if (!isset($_GET['sent'])): ?>
 <script>
+function money(n) {
+    return 'K' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Adjust a row to the chosen item: services priced per kW or m² ask for a size and show an estimate.
+function updateRow(row) {
+    var select = row.querySelector('select');
+    var input = row.querySelector('.qty-input');
+    var label = row.querySelector('.unit-label');
+    var note = row.querySelector('.row-note');
+    var opt = select.options[select.selectedIndex];
+    var unit = opt ? opt.getAttribute('data-unit') : '';
+    if (unit) {
+        input.step = '0.01';
+        input.min = '0.01';
+        input.max = '100000';
+        input.placeholder = opt.getAttribute('data-hint');
+        label.textContent = unit;
+        label.classList.remove('d-none');
+        var size = parseFloat(input.value);
+        var rate = parseFloat(opt.getAttribute('data-rate'));
+        var text = opt.getAttribute('data-hint') + ' in ' + unit + '. Rate: ' + money(rate) + ' per ' + unit + '.';
+        if (size > 0) {
+            text += ' Estimated cost: ' + money(size * rate) + ' (the final price is confirmed in your quotation).';
+        }
+        note.textContent = text;
+    } else {
+        input.step = '1';
+        input.min = '1';
+        input.max = '1000';
+        input.placeholder = '';
+        label.classList.add('d-none');
+        note.textContent = '';
+    }
+}
+
 document.querySelectorAll('.item-group').forEach(function (group) {
     var rows = group.querySelector('.rows');
     var tpl = group.querySelector('.row-template');
+    group.querySelectorAll('.item-row').forEach(updateRow);
     group.querySelector('.add-row').addEventListener('click', function () {
         rows.appendChild(tpl.content.cloneNode(true));
+        updateRow(rows.lastElementChild);
+    });
+    group.addEventListener('change', function (ev) {
+        var row = ev.target.closest('.item-row');
+        if (row && ev.target.tagName === 'SELECT') {
+            var input = row.querySelector('.qty-input');
+            var opt = ev.target.options[ev.target.selectedIndex];
+            if (!opt.getAttribute('data-unit') && input.value.indexOf('.') !== -1) { input.value = 1; }
+            updateRow(row);
+        }
+    });
+    group.addEventListener('input', function (ev) {
+        var row = ev.target.closest('.item-row');
+        if (row) { updateRow(row); }
     });
     group.addEventListener('click', function (ev) {
         var btn = ev.target.closest('.remove-row');
@@ -298,7 +372,8 @@ document.querySelectorAll('.item-group').forEach(function (group) {
             row.remove();
         } else {
             row.querySelector('select').value = '';
-            row.querySelector('input').value = 1;
+            row.querySelector('.qty-input').value = 1;
+            updateRow(row);
         }
     });
 });
