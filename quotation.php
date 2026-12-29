@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $stmt = $pdo->prepare(
-    "SELECT qi.quantity, qi.unit_price, COALESCE(p.name, s.name) AS name,
+    "SELECT qi.quantity, qi.unit_price, s.unit, COALESCE(p.name, s.name) AS name,
             IF(qi.product_id IS NOT NULL, 'Product', 'Service') AS type
      FROM QuotationItems qi
      LEFT JOIN Products p ON qi.product_id = p.product_id
@@ -63,7 +63,7 @@ $iref = ref_code('INQ', (int) $q['inquiry_id']);
 $lines = ["Hello {$q['client_name']},", '',
           "Here is your quotation {$qref} from MK Engineering (your inquiry {$iref}):", ''];
 foreach ($items as $it) {
-    $lines[] = '- ' . $it['quantity'] . ' x ' . $it['name'] . ' @ ' . money($it['unit_price']) . ' = ' . money($it['quantity'] * $it['unit_price']);
+    $lines[] = '- ' . qty_with_unit($it['quantity'], $it['unit']) . ' x ' . $it['name'] . ' @ ' . money($it['unit_price']) . ($it['unit'] ? ' per ' . $it['unit'] : '') . ' = ' . money($it['quantity'] * $it['unit_price']);
 }
 $lines[] = '';
 $lines[] = 'Total: ' . money($q['total_amount']);
@@ -100,7 +100,7 @@ include __DIR__ . '/includes/header.php';
             <tbody>
             <?php foreach ($items as $it): ?>
                 <tr><td><?= e($it['name']) ?></td><td><?= e($it['type']) ?></td>
-                    <td class="text-end"><?= (int) $it['quantity'] ?></td>
+                    <td class="text-end"><?= e(qty_with_unit($it['quantity'], $it['unit'])) ?></td>
                     <td class="text-end"><?= e(money($it['unit_price'])) ?></td>
                     <td class="text-end"><?= e(money($it['quantity'] * $it['unit_price'])) ?></td></tr>
             <?php endforeach; ?>
