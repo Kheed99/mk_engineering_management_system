@@ -55,14 +55,14 @@ try {
                 throw new RuntimeException('Not enough stock for ' . $product['name'] . ' (only ' . $product['quantity_in_stock'] . ' left).');
             }
             $pdo->prepare("INSERT INTO OrderProducts (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)")
-                ->execute([$orderId, $it['product_id'], $it['quantity'], $it['unit_price']]);
+                ->execute([$orderId, $it['product_id'], (int) $it['quantity'], $it['unit_price']]);
             $pdo->prepare("UPDATE Products SET quantity_in_stock = quantity_in_stock - ? WHERE product_id = ?")
-                ->execute([$it['quantity'], $it['product_id']]);
+                ->execute([(int) $it['quantity'], $it['product_id']]);
         } else {
             $pdo->prepare("INSERT INTO OrderServices (order_id, service_id, quantity, rate) VALUES (?, ?, ?, ?)")
                 ->execute([$orderId, $it['service_id'], $it['quantity'], $it['unit_price']]);
         }
-        $total += $it['quantity'] * $it['unit_price'];
+        $total += round($it['quantity'] * $it['unit_price'], 2);
     }
 
     $pdo->prepare("UPDATE Orders SET total_amount = ? WHERE order_id = ?")->execute([$total, $orderId]);
