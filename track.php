@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($found) {
             $_SESSION['track_fails'] = 0;
             $items = $pdo->prepare(
-                "SELECT ii.quantity, COALESCE(p.name, s.name) AS item_name
+                "SELECT ii.quantity, s.unit, COALESCE(p.name, s.name) AS item_name
                  FROM InquiryItems ii
                  LEFT JOIN Products p ON ii.product_id = p.product_id
                  LEFT JOIN Services s ON ii.service_id = s.service_id
@@ -90,7 +90,7 @@ include __DIR__ . '/includes/header.php';
                 <p class="mb-1"><strong>Items:</strong></p>
                 <ul>
                     <?php foreach ($result['items'] as $it): ?>
-                        <li><?= (int) $it['quantity'] ?> &times; <?= e($it['item_name']) ?></li>
+                        <li><?= e(qty_with_unit($it['quantity'], $it['unit'])) ?> &times; <?= e($it['item_name']) ?></li>
                     <?php endforeach; ?>
                 </ul>
                 <p class="mb-0"><strong>Quotation:</strong>
