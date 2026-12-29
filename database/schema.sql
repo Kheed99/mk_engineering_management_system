@@ -58,7 +58,8 @@ CREATE TABLE Services (
     service_id  INT AUTO_INCREMENT PRIMARY KEY,
     name        VARCHAR(100)  NOT NULL,
     description VARCHAR(255),
-    rate        DECIMAL(10,2) NOT NULL,
+    rate        DECIMAL(10,2) NOT NULL,       -- price per job, or per unit when 'unit' is set
+    unit        VARCHAR(10)   NULL,           -- NULL = fixed price per job; 'kW' or 'm²' = rate per unit, customer enters the size
     image       VARCHAR(150)  NULL            -- file name in assets/pictures/services/ (no path)
 );
 
@@ -88,7 +89,7 @@ CREATE TABLE OrderServices (
     order_service_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id         INT           NOT NULL,
     service_id       INT           NOT NULL,
-    quantity         INT           NOT NULL DEFAULT 1,
+    quantity         DECIMAL(10,2) NOT NULL DEFAULT 1,   -- kW or m² for per-unit services
     rate             DECIMAL(10,2) NOT NULL,
     FOREIGN KEY (order_id)   REFERENCES Orders(order_id),
     FOREIGN KEY (service_id) REFERENCES Services(service_id)
@@ -113,13 +114,13 @@ CREATE TABLE InquiryItems (
     inquiry_id      INT NOT NULL,
     product_id      INT NULL,
     service_id      INT NULL,
-    quantity        INT NOT NULL DEFAULT 1,
+    quantity        DECIMAL(10,2) NOT NULL DEFAULT 1,   -- whole numbers for products; kW or m² can have decimals
     CONSTRAINT fk_inqitems_inquiry FOREIGN KEY (inquiry_id) REFERENCES Inquiries(inquiry_id) ON DELETE CASCADE,
     CONSTRAINT fk_inqitems_product FOREIGN KEY (product_id) REFERENCES Products(product_id),
     CONSTRAINT fk_inqitems_service FOREIGN KEY (service_id) REFERENCES Services(service_id),
     CONSTRAINT chk_inqitems_one CHECK ((product_id IS NOT NULL AND service_id IS NULL)
                                     OR (product_id IS NULL AND service_id IS NOT NULL)),
-    CONSTRAINT chk_inqitems_qty CHECK (quantity >= 1)
+    CONSTRAINT chk_inqitems_qty CHECK (quantity > 0)
 );
 
 -- 10. Quotations: staff price an inquiry before any sale. One quotation per inquiry.
@@ -143,14 +144,14 @@ CREATE TABLE QuotationItems (
     quotation_id      INT           NOT NULL,
     product_id        INT           NULL,
     service_id        INT           NULL,
-    quantity          INT           NOT NULL DEFAULT 1,
+    quantity          DECIMAL(10,2) NOT NULL DEFAULT 1,
     unit_price        DECIMAL(10,2) NOT NULL,
     CONSTRAINT fk_quoteitems_quote   FOREIGN KEY (quotation_id) REFERENCES Quotations(quotation_id) ON DELETE CASCADE,
     CONSTRAINT fk_quoteitems_product FOREIGN KEY (product_id)   REFERENCES Products(product_id),
     CONSTRAINT fk_quoteitems_service FOREIGN KEY (service_id)   REFERENCES Services(service_id),
     CONSTRAINT chk_quoteitems_one CHECK ((product_id IS NOT NULL AND service_id IS NULL)
                                       OR (product_id IS NULL AND service_id IS NOT NULL)),
-    CONSTRAINT chk_quoteitems_qty CHECK (quantity >= 1)
+    CONSTRAINT chk_quoteitems_qty CHECK (quantity > 0)
 );
 
 -- Orders can point back to the quotation they came from.
@@ -186,14 +187,14 @@ INSERT INTO Products (name, category, unit_price, quantity_in_stock, reorder_lev
 ('Contactor',          'Controls',    320.00, 25,  6, 'contactor');
 
 -- The 7 services that have photos in assets/pictures/services/ (rates are sample values)
-INSERT INTO Services (name, description, rate, image) VALUES
-('Panel Wiring Installation',        'Full wiring installation for a distribution panel',  500.00, 'panel wiring installation'),
-('Fault Diagnosis',                  'On-site electrical fault finding and diagnosis',      250.00, 'fault diagnosis'),
-('Cable Termination',                'Termination and testing of power cables',             180.00, 'cable termination'),
-('Automatic Gate Installation',      'Supply and installation of automatic gate motors',   1500.00, 'automatic gate installation'),
-('CCTV Installation',                'Camera, recorder and cabling installation',          1200.00, 'cctv installation'),
-('Residential & Commercial Wiring',  'Complete wiring for homes, shops and offices',        800.00, 'residential & commercial wiring'),
-('Solar Installation',               'Solar panel, inverter and battery installation',     2500.00, 'solar installation');
+INSERT INTO Services (name, description, rate, unit, image) VALUES
+('Panel Wiring Installation',        'Full wiring installation for a distribution panel',  500.00, NULL, 'panel wiring installation'),
+('Fault Diagnosis',                  'On-site electrical fault finding and diagnosis',      250.00, NULL, 'fault diagnosis'),
+('Cable Termination',                'Termination and testing of power cables',             180.00, NULL, 'cable termination'),
+('Automatic Gate Installation',      'Supply and installation of automatic gate motors',   1500.00, NULL, 'automatic gate installation'),
+('CCTV Installation',                'Camera, recorder and cabling installation',          1200.00, NULL, 'cctv installation'),
+('Residential & Commercial Wiring',  'Priced by the floor area of the building',             20.00, 'm²', 'residential & commercial wiring'),
+('Solar Installation',               'Priced by the inverter size',                        1200.00, 'kW', 'solar installation');
 
 -- One sample order: Mwansa Kunda buys 2 circuit breakers and 1 wiring installation (stock already reflects this)
 INSERT INTO Orders (client_id, order_date, total_amount) VALUES (1, CURDATE(), 670.00);
